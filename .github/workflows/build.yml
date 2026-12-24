@@ -1,44 +1,40 @@
-
 name: Build FADIS MUSIC APK
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - 'FADIS_MUSIC_GitHub_Project.zip'
-      - '.github/workflows/build.yml'
-
-permissions:
-  contents: read
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v6
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Extract project archive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
           unzip -o FADIS_MUSIC_GitHub_Project.zip -d extracted
-          test -f extracted/FadisMusic/settings.gradle.kts
+          test -f extracted/FADIS_MUSIC_GitHub_Project/FadisMusic/settings.gradle.kts
 
       - name: Build debug APK
-        working-directory: extracted/FadisMusic
-        run: gradle assembleDebug --no-daemon
+        working-directory: extracted/FADIS_MUSIC_GitHub_Project/FadisMusic
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
-          name: FADIS-MUSIC-APK
-          path: extracted/FadisMusic/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          name: FADIS-MUSIC-debug
+          path: extracted/FADIS_MUSIC_GitHub_Project/FadisMusic/app/build/outputs/apk/debug/app-debug.apk
