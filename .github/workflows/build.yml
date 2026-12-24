@@ -1,3 +1,4 @@
+
 name: Build FADIS MUSIC APK
 
 on:
@@ -27,14 +28,14 @@ jobs:
       - name: Extract project archive
         run: |
           unzip -o FADIS_MUSIC_GitHub_Project.zip -d extracted
-          test -f extracted/FADIS_MUSIC_GitHub_Project/FadisMusic/settings.gradle.kts
+          test -f extracted/FadisMusic/settings.gradle.kts
 
       - name: Build debug APK
-        working-directory: extracted/FADIS_MUSIC_GitHub_Project/FadisMusic
+        working-directory: extracted/FadisMusic
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: FADIS-MUSIC-debug
-          path: extracted/FADIS_MUSIC_GitHub_Project/FadisMusic/app/build/outputs/apk/debug/app-debug.apk
+          path: extracted/FadisMusic/app/build/outputs/apk/debug/app-debug.apk
