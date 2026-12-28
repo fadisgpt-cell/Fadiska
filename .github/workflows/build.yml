@@ -835,12 +835,13 @@ jobs:
           path: FADIS-MUSIC-source-diagnostics.zip
           if-no-files-found: error
 
-      - name: Set up Android native build tools
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK and CMake for Chromaprint
+      - name: Install Android SDK platforms, NDK and CMake
         run: |
-          sdkmanager "platforms;android-34" "platforms;android-35" "ndk;26.1.10909125" "cmake;3.22.1"
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-34" "platforms;android-35" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - name: Build debug APK
         working-directory: extracted
