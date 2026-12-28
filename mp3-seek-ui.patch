@@ -52,6 +52,8 @@
 +            duration = resolvedDuration(latestCurrentTrack)
 +            canSeek = player.isCurrentMediaItemSeekable || latestCurrentTrack != null
          }
+     }
+     player.addListener(listener)
 @@ -284,14 +298,14 @@
      }
  }
