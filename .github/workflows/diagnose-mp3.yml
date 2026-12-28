@@ -14,7 +14,7 @@ jobs:
       - name: Prepare diagnostics
         run: |
           mkdir -p diagnostics/audio diagnostics/source
-          find test-audio -maxdepth 1 -type f -iname '*.mp3' -exec cp -- '{}' diagnostics/audio/ +
+          for f in test-audio/*.mp3; do [ -f "$f" ] && cp -- "$f" diagnostics/audio/; done
           ls -lh diagnostics/audio
       - name: Inspect audio containers and codecs
         run: |
