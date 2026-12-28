@@ -54,13 +54,54 @@ jobs:
 
       - name: Ensure ADTS AAC seeking
         run: |
-          if grep -q 'AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt; then
-            echo "ADTS AAC seek flags are already present."
-          else
-            patch --batch --forward -d extracted -p1 < adts-aac-seek.patch
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("extracted/app/src/main/java/ru/fadis/music")
+          service = root / "MusicPlaybackService.kt"
+          activity = root / "MainActivity.kt"
+          gradle = Path("extracted/app/build.gradle.kts")
+
+          src = service.read_text()
+          if "import androidx.media3.extractor.ts.AdtsExtractor" not in src:
+              src = src.replace(
+                  "import androidx.media3.extractor.mp3.Mp3Extractor",
+                  "import androidx.media3.extractor.mp3.Mp3Extractor\\nimport androidx.media3.extractor.ts.AdtsExtractor"
+              )
+          old_factory = "val mp3Extractors = DefaultExtractorsFactory().setMp3ExtractorFlags("
+          new_factory = (
+              "val mp3Extractors = DefaultExtractorsFactory()\\n"
+              "            .setAdtsExtractorFlags(AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS)\\n"
+              "            .setMp3ExtractorFlags("
+          )
+          if "setAdtsExtractorFlags(" not in src:
+              if old_factory not in src:
+                  raise SystemExit("Expected MP3 extractor factory was not found; refusing unsafe edit.")
+              src = src.replace(old_factory, new_factory, 1)
+          service.write_text(src)
+
+          ui = activity.read_text()
+          ui, count = re.subn(
+              r"canSeek = player\\.isCurrentMediaItemSeekable \\|\\| (?:latestCurrentTrack|currentTrack) != null",
+              "canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)",
+              ui
+          )
+          if "canSeek = player.isCurrentMediaItemSeekable ||" in ui:
+              raise SystemExit("A permissive seek fallback remains in MainActivity.kt.")
+          if count < 2 and "canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)" not in ui:
+              raise SystemExit("Seek availability logic was not updated.")
+          activity.write_text(ui)
+
+          g = gradle.read_text()
+          g = g.replace("versionCode = 9", "versionCode = 10", 1)
+          g = g.replace('versionName = "1.3.4"', 'versionName = "1.3.5"', 1)
+          if 'versionName = "1.3.5"' not in g:
+              raise SystemExit("Could not set app version to 1.3.5.")
+          gradle.write_text(g)
+          print("Applied ADTS AAC extractor flags, honest seek availability, and version 1.3.5.")
+          PY
           grep -q 'AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
-          grep -q 'canSeek = player.isCurrentMediaItemSeekable' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q '1.3.5' extracted/app/build.gradle.kts
 
       - name: Ensure MP3 seek UI duration fallback
