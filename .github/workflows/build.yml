@@ -551,6 +551,15 @@ jobs:
           grep -q 'Восстановлен последний трек. Нажмите Play' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'Очередь воспроизведения' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
 
+      - name: Apply FADIS MUSIC 1.4.5 text and visualizer refinements
+        run: |
+          python3 .github/scripts/apply_player_ui_145.py
+          grep -q 'versionName = "1.4.5"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 16' extracted/app/build.gradle.kts
+          grep -q 'val count = 64' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'Column(Modifier.weight(1f).clickable { onOpenPlayer() }' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          ! grep -q 'Наш Telegram' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
