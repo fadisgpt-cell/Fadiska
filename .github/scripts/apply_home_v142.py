@@ -302,6 +302,7 @@ footer = """
             }
         }
     }
+}
 """
 # Add footer after the scroll column's closing brace, before HomeDashboard closes.
 # At this point the function ends with the scroll-column close followed by function close.
