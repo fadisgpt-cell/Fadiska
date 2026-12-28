@@ -43,17 +43,12 @@ if old_root not in src:
     raise SystemExit("Не найден корневой контейнер приложения.")
 src = src.replace(old_root, new_root, 1)
 
-close_marker = """        }
-    }
-
-    if (playerOpen) {"""
-if close_marker not in src:
-    raise SystemExit("Не найдено место закрытия корневого контейнера.")
-src = src.replace(close_marker, """        }
-        }
-    }
-
-    if (playerOpen) {""", 1)
+import re
+close_pattern = r"(?m)^ {8}\\}[ \\t]*\\n {4}\\}[ \\t]*\\n[ \\t]*\\n    if \\(playerOpen\\) \\{"
+close_replacement = "        }\\n        }\\n    }\\n\\n    if (playerOpen) {"
+src, close_count = re.subn(close_pattern, close_replacement, src, count=1)
+if close_count != 1:
+    raise SystemExit("Не удалось безопасно закрыть корневой контейнер; проверяю исходную структуру.")
 
 hstart = src.index("@Composable\nprivate fun Header(")
 hend = src.index("\n\n@Composable\nprivate fun HomeDashboard(", hstart)
