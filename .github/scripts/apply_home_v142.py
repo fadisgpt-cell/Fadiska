@@ -42,6 +42,10 @@ new_root = """    Box(Modifier.fillMaxSize()) {
 if old_root not in src:
     raise SystemExit("Не найден корневой контейнер приложения.")
 src = src.replace(old_root, new_root, 1)
+row_background = "Modifier.fillMaxWidth().background(Color(0xFF0B070A)).padding(horizontal = 12.dp, vertical = 9.dp)"
+if row_background not in src:
+    raise SystemExit("Не найден фон верхней панели кнопок.")
+src = src.replace(row_background, "Modifier.fillMaxWidth().background(Color.Transparent).padding(horizontal = 12.dp, vertical = 9.dp)", 1)
 
 import re
 close_pattern = r"(?m)^ {8}\}[ \t]*\n {4}\}[ \t]*\n[ \t]*\n    if \(playerOpen\) \{"
