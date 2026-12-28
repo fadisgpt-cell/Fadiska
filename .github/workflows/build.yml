@@ -790,6 +790,30 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.9.1 metadata validation failed.")
           PY
 
+      - name: Add AcoustID sound recognition
+        run: |
+          python3 .github/scripts/apply_acoustid_191.py
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          g = Path("extracted/app/build.gradle.kts").read_text()
+          cfg = Path("extracted/settings.gradle.kts").read_text()
+          checks = {
+              "Chromaprint dependency": "com.github.cy745:fpcalc:75daa4514f" in g,
+              "fingerprint extraction": "Fpcalc.calc(" in s,
+              "AcoustID lookup": "https://api.acoustid.org/v2/lookup" in s,
+              "manual sound recognition": "Распознать по звучанию" in s,
+              "candidate confirmation": "Подтвердить" in s,
+              "user key setting": "Личный ключ AcoustID" in s,
+              "JitPack": "https://jitpack.io" in cfg,
+              "version": 'versionName = "1.9.1"' in g and "versionCode = 27" in g,
+          }
+          for k, v in checks.items():
+              print(f"{k}: {'OK' if v else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("AcoustID integration validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
