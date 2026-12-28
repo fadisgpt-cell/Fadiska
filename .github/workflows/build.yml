@@ -686,6 +686,29 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.5.1 back-navigation validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.6.0 feature pack
+        run: |
+          python3 .github/scripts/apply_feature_pack_160.py
+          python3 - <<'PY'
+          from pathlib import Path
+          src = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          gradle = Path("extracted/app/build.gradle.kts").read_text()
+          checks = {
+              "BackHandler after visualizer state": src.index("var visualizerOpen by remember") < src.index("BackHandler {"),
+              "favorites persistence": 'putStringSet("favorites"' in src,
+              "history persistence": 'putString("history_ids"' in src,
+              "search": "placeholder = { Text(\"Поиск по названию" in src,
+              "album grouping": 'groupBy { it.album.ifBlank { "Без альбома" } }' in src,
+              "sleep timer": "LaunchedEffect(sleepTimerMinutes)" in src,
+              "EQ presets": 'listOf("Ровный", "Басы", "Вокал", "Поп")' in src,
+              "version": 'versionName = "1.6.0"' in gradle and "versionCode = 23" in gradle,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.6.0 validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
