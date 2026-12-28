@@ -1,0 +1,93 @@
+--- a/app/src/main/java/ru/fadis/music/MainActivity.kt
++++ b/app/src/main/java/ru/fadis/music/MainActivity.kt
+@@ -245,6 +245,17 @@
+ }  
+ 
+ val latestTracks by rememberUpdatedState(tracks)
++val latestCurrentTrack by rememberUpdatedState(currentTrack)
++
++// MP3 duration may temporarily (or permanently for files without a usable
++// duration header) be TIME_UNSET in the player. MediaStore already has the
++// indexed duration for local files, so use it as a UI/seek-range fallback.
++fun resolvedDuration(track: Track? = currentTrack): Long {
++    val playerDuration = player.duration
++    if (playerDuration != C.TIME_UNSET && playerDuration > 0L) return playerDuration
++    return track?.duration?.coerceAtLeast(0L) ?: 0L
++}
++
+ DisposableEffect(player) {
+     val listener = object : Player.Listener {
+         override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+@@ -256,25 +267,28 @@
+                 val stationName = mediaId.removePrefix("station:")
+                 currentStation = radioStations.firstOrNull { it.name == stationName }
+                 currentTrack = null
++                duration = 0L
++                canSeek = false
+             } else {
+                 val trackId = mediaId.toLongOrNull()
+-                currentTrack = latestTracks.firstOrNull { it.id == trackId }
++                val selectedTrack = latestTracks.firstOrNull { it.id == trackId }
++                currentTrack = selectedTrack
+                 currentStation = null
++                duration = resolvedDuration(selectedTrack)
++                canSeek = player.isCurrentMediaItemSeekable || selectedTrack != null
+             }
+             position = player.currentPosition.coerceAtLeast(0L)
+-            duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
+-            canSeek = player.isCurrentMediaItemSeekable || currentTrack != null
+         }
+ 
+         override fun onPlaybackStateChanged(state: Int) {
+             audioSessionId = MusicPlaybackService.currentAudioSessionId
+-            duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
+-            canSeek = player.isCurrentMediaItemSeekable || currentTrack != null
++            duration = resolvedDuration(latestCurrentTrack)
++            canSeek = player.isCurrentMediaItemSeekable || latestCurrentTrack != null
+         }
+ 
+         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+-            duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
+-            canSeek = player.isCurrentMediaItemSeekable || currentTrack != null
++            duration = resolvedDuration(latestCurrentTrack)
++            canSeek = player.isCurrentMediaItemSeekable || latestCurrentTrack != null
+         }
+@@ -284,14 +298,14 @@
+     }
+ }
+ 
+-LaunchedEffect(player, isPlaying) {
++LaunchedEffect(player, isPlaying, currentTrack) {
+     while (true) {
+         val serviceSessionId = MusicPlaybackService.currentAudioSessionId
+         if (serviceSessionId != 0 && audioSessionId != serviceSessionId) {
+             audioSessionId = serviceSessionId
+         }
+         position = player.currentPosition.coerceAtLeast(0L)
+-        duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
++        duration = resolvedDuration(currentTrack)
+         canSeek = player.isCurrentMediaItemSeekable || currentTrack != null
+         visualLevel = (spectrum.maxOrNull() ?: 0.05f).coerceIn(0.05f, 1f)
+         delay(100)
+@@ -729,7 +743,7 @@
+ Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+ Text("О приложении", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+ Text("FADIS MUSIC", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB51F38))
+-Text("Версия 1.3.2")
++Text("Версия 1.3.3")
+ Text("Локальный музыкальный плеер и интернет-радио.")
+ Text("Локальные аудиофайлы доступны без интернета. Радиостанции требуют интернет-соединения.")
+ Text("Сборка: Android / Kotlin / Java 17")
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "ru.fadis.music"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 7
+-        versionName = "1.3.2"
++        versionCode = 8
++        versionName = "1.3.3"
+     }
+ 
+     buildFeatures { compose = true }
