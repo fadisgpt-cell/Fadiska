@@ -227,6 +227,9 @@ home_start = src.index("@Composable\nprivate fun HomeDashboard(")
 home_end = src.index("\n\n@Composable\nprivate fun HomeMenuCard(", home_start)
 home_src = src[home_start:home_end]
 
+# Ensure the HomeDashboard composable is closed before subsequent top-level composables.
+home_src = home_src.rstrip() + "\n}\n"
+
 old_column = """    Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -350,6 +353,9 @@ print("Applied 1.4.2 home transport controls and full-screen reactive gradient."
 # open the full player only from the Home "Now Playing" card, and merge
 # the strobe pulse into the fullscreen music visualizer.
 src = activity.read_text()
+
+if "import androidx.compose.ui.text.style.TextOverflow" not in src:
+    src = src.replace("import androidx.compose.ui.text.font.FontWeight", "import androidx.compose.ui.text.font.FontWeight\\nimport androidx.compose.ui.text.style.TextOverflow", 1)
 
 track_start = src.index('"Все треки" -> TrackLibrary(')
 radio_start = src.index('"Радиостанции" -> RadioPage(', track_start)
