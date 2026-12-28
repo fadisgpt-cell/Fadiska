@@ -310,7 +310,7 @@ if not home_src.rstrip().endswith("}"):
 last = home_src.rfind("\n}")
 if last < 0:
     raise SystemExit("Не найден конец HomeDashboard.")
-home_src = home_src[:last] + footer + "\n    }\n" + home_src[last+2:]
+home_src = home_src[:last] + footer + "\n    }\n}\n" + home_src[last+2:]
 src = src[:home_start] + home_src + src[home_end:]
 if 'if (title.isBlank()) "Ничего не играет" else title' not in src or 'Icon(Icons.Default.SkipPrevious, "Предыдущий трек"' not in src or 'Icon(Icons.Default.SkipNext, "Следующий трек"' not in src:
     raise SystemExit("Нижняя панель управления не сформирована.")
