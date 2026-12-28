@@ -185,6 +185,7 @@ val importBackupLauncher = rememberLauncherForActivityResult(
         try {
             val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 ?: throw IllegalStateException("Не удалось открыть файл")
+            require(raw.length <= 1_000_000) { "Файл резервной копии слишком большой" }
             val root = JSONObject(raw)
             require(root.optString("format") == "FADIS_MUSIC_BACKUP_1") { "Неподдерживаемый формат резервной копии" }
             val state = root.optJSONObject("player_state") ?: JSONObject()
@@ -221,10 +222,23 @@ val importBackupLauncher = rememberLauncherForActivityResult(
                 metadataEdit.apply()
             }
             shuffle = playerPrefs.getBoolean("shuffle", shuffle)
-            repeatMode = playerPrefs.getInt("repeat_mode", repeatMode)
+            repeatMode = playerPrefs.getInt("repeat_mode", repeatMode).coerceIn(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL)
             sortByTitle = playerPrefs.getBoolean("sort_by_title", sortByTitle)
+            lightMusic = playerPrefs.getBoolean("light_music", lightMusic)
+            strobe = playerPrefs.getBoolean("strobe", strobe)
             bassBoostStrength = playerPrefs.getInt("bass_boost_strength", bassBoostStrength).coerceIn(0, 1000)
             virtualizerStrength = playerPrefs.getInt("virtualizer_strength", virtualizerStrength).coerceIn(0, 1000)
+            bandValues = bandValues.mapIndexed { index, _ -> playerPrefs.getFloat("eq_band_$index", 0f).coerceIn(-1f, 1f) }
+            try { bassBoostEffect?.setStrength(bassBoostStrength.toShort()) } catch (_: Exception) {}
+            try { virtualizerEffect?.setStrength(virtualizerStrength.toShort()) } catch (_: Exception) {}
+            val activeEq = equalizer
+            if (activeEq != null) bandValues.forEachIndexed { index, value ->
+                if (index < activeEq.numberOfBands.toInt()) {
+                    val range = activeEq.bandLevelRange
+                    val rawLevel = range[0] + ((value + 1f) / 2f) * (range[1] - range[0])
+                    activeEq.setBandLevel(index.toShort(), rawLevel.toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort())
+                }
+            }
             historyTrackIds = playerPrefs.getString("history_ids", "").orEmpty()
                 .split(",").mapNotNull { it.toLongOrNull() }.distinct().take(100)
             favoriteTrackIds = playerPrefs.getStringSet("favorites", emptySet()).orEmpty()
