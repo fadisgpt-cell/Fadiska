@@ -221,6 +221,104 @@ private fun HomeDashboard(
 }"""
 src = src[:start] + home + src[end:]
 
+# Pin compact transport controls to the bottom of the Home page.
+# The Now Playing card remains the sole entry point to the full player.
+home_start = src.index("@Composable\\nprivate fun HomeDashboard(")
+home_end = src.index("\\n\\n@Composable\\nprivate fun HomeMenuCard(", home_start)
+home_src = src[home_start:home_end]
+
+old_column = """    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {"""
+new_column = """    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {"""
+if old_column not in home_src:
+    raise SystemExit("Не найден корневой столбец главной страницы для нижней панели.")
+home_src = home_src.replace(old_column, new_column, 1)
+
+# Remove transport controls from the Now Playing card; they belong in the fixed footer.
+controls_start = home_src.find('                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {')
+if controls_start < 0:
+    raise SystemExit("Не найдены прежние кнопки управления в карточке текущего трека.")
+controls_end_marker = """                }
+            }
+        }
+        Text("ТВОЯ МУЗЫКА""" 
+controls_end = home_src.find(controls_end_marker, controls_start)
+if controls_end < 0:
+    raise SystemExit("Не удалось определить конец прежнего блока управления.")
+home_src = home_src[:controls_start] + home_src[controls_end + len("                }\\n"):]
+
+# Close the scrollable content and add the persistent bottom transport strip.
+footer = """
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = Color.Transparent,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x99FF587B))
+        ) {
+            Row(
+                Modifier.background(Brush.horizontalGradient(listOf(Color(0xEE491326), Color(0xF01B1017), Color(0xEE3A1426))))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (title.isBlank()) "Ничего не играет" else title,
+                        color = Color(0xFFF7F3F5), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        artist,
+                        color = Color(0xFFBEB2B8), fontSize = 11.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = onPrevious, enabled = canSwitch, modifier = Modifier.size(42.dp)) {
+                    Icon(Icons.Default.SkipPrevious, "Предыдущий трек",
+                        tint = if (canSwitch) Color.White else Color.Gray.copy(alpha = 0.4f),
+                        modifier = Modifier.size(28.dp))
+                }
+                Surface(
+                    modifier = Modifier.size(42.dp).clickable(enabled = hasTrack) { onPlay() },
+                    shape = CircleShape, color = Color(0xFFE92855),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFB0C2))
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            if (playing) "Пауза" else "Воспроизвести", tint = Color.White, modifier = Modifier.size(25.dp))
+                    }
+                }
+                IconButton(onClick = onNext, enabled = canSwitch, modifier = Modifier.size(42.dp)) {
+                    Icon(Icons.Default.SkipNext, "Следующий трек",
+                        tint = if (canSwitch) Color.White else Color.Gray.copy(alpha = 0.4f),
+                        modifier = Modifier.size(28.dp))
+                }
+            }
+        }
+    }
+"""
+# Add footer after the scroll column's closing brace, before HomeDashboard closes.
+# At this point the function ends with the scroll-column close followed by function close.
+if not home_src.rstrip().endswith("}"):
+    raise SystemExit("Структура HomeDashboard неожиданная.")
+last = home_src.rfind("\\n}")
+if last < 0:
+    raise SystemExit("Не найден конец HomeDashboard.")
+home_src = home_src[:last] + footer + home_src[last+2:]
+src = src[:home_start] + home_src + src[home_end:]
+if 'Text("Ничего не играет"' not in src or 'Text("Предыдущий трек"' not in src:
+    raise SystemExit("Нижняя панель управления не сформирована.")
+activity.write_text(src)
+print("Pinned bottom Home transport bar with current track title and artist.")
+
+
 src = src.replace(
     """color = Color(0xFF21131B),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x77FF587B))""",
