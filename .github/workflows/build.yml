@@ -533,6 +533,10 @@ jobs:
           grep -q 'versionName = "1.4.1"' extracted/app/build.gradle.kts
           grep -q 'versionCode = 12' extracted/app/build.gradle.kts
 
+      - name: Print generated Kotlin around compile error
+        run: |
+          nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
+
       - name: Package source diagnostics
         run: |
           mkdir -p diagnostics
