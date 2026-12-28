@@ -643,6 +643,29 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.4.9 source validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.5.0 dimensional UI
+        run: |
+          python3 .github/scripts/apply_player_ui_150.py
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("extracted/app/build.gradle.kts").read_text()
+          src = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          checks = {
+              "version": 'versionName = "1.5.0"' in gradle and "versionCode = 21" in gradle,
+              "bottom previous/next": 'onPrevious = { if (player.mediaItemCount > 1) player.seekToPreviousMediaItem() }' in src and 'onNext = { if (player.mediaItemCount > 1) player.seekToNextMediaItem() }' in src,
+              "bottom transport buttons": 'Icon(Icons.Default.SkipPrevious, "Предыдущий трек"' in src and 'Icon(Icons.Default.SkipNext, "Следующий трек"' in src,
+              "curved Red White vinyl label": 'drawTextOnPath("RED WHITE"' in src and '"RW"' not in src,
+              "dimensional icons": "private fun DepthIcon(" in src and "rotationX = -13f" in src,
+              "vinyl depth": "for (groove in 0..8)" in src and "drawCircle(Color.Black.copy(alpha = 0.48f)" in src,
+              "3D player spectrum": "Brush.horizontalGradient(listOf(Color(0xFF8E1739)" in src,
+              "home reactive depth": "val ribbon = Path()" in src and "for (layer in 0..2)" in src,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.5.0 UI source validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
