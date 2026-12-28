@@ -142,6 +142,7 @@ if manual in s:s=s.replace(manual,'''                    context.getSharedPrefer
 s=s.replace("@{",chr(36)+"{")
 v=v.replace("versionCode = 25","versionCode = 26",1).replace('versionName = "1.8.0"','versionName = "1.9.0"',1)
 if 'versionName = "1.9.0"' not in v or "versionCode = 26" not in v:raise SystemExit("Version update failed")
+ET.register_namespace("android","http://schemas.android.com/apk/res/android")
 tree=ET.parse(m);root=tree.getroot();ns="{http://schemas.android.com/apk/res/android}"
 if not any(x.tag=="uses-permission" and x.get(ns+"name")=="android.permission.INTERNET" for x in root):
  root.insert(0,ET.Element("uses-permission",{ns+"name":"android.permission.INTERNET"}))
