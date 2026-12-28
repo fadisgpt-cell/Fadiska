@@ -1,7 +1,6 @@
-diff --git a/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt b/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
---- a/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
-+++ b/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
-@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
+--- orig/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
++++ new/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
+@@ -5,6 +5,7 @@
  import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  import androidx.media3.extractor.DefaultExtractorsFactory
  import androidx.media3.extractor.mp3.Mp3Extractor
@@ -9,24 +8,23 @@ diff --git a/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt b/app/src/
  import androidx.media3.exoplayer.ExoPlayer
  import androidx.media3.session.MediaSession
  import androidx.media3.session.MediaSessionService
-@@ -23,7 +24,11 @@ class MusicPlaybackService : MediaSessionService() {
+@@ -26,7 +26,12 @@
          // enables the CBR fallback even in that case; index seeking remains
          // available as a fallback for variable-bitrate files without a TOC.
          // Other formats (including M4A) keep the default extractors unchanged.
--        val mp3Extractors = DefaultExtractorsFactory().setMp3ExtractorFlags(
 +        // ADTS AAC (often mislabeled as .mp3 by downloaders) needs its own
 +        // extractor flags. ALWAYS permits seeking when ContentResolver does not
 +        // expose the byte length; the mapping is approximate for VBR streams.
+-        val mp3Extractors = DefaultExtractorsFactory().setMp3ExtractorFlags(
 +        val mp3Extractors = DefaultExtractorsFactory()
 +            .setAdtsExtractorFlags(AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS)
 +            .setMp3ExtractorFlags(
              Mp3Extractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS or
                  Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING
          )
-diff --git a/app/src/main/java/ru/fadis/music/MainActivity.kt b/app/src/main/java/ru/fadis/music/MainActivity.kt
---- a/app/src/main/java/ru/fadis/music/MainActivity.kt
-+++ b/app/src/main/java/ru/fadis/music/MainActivity.kt
-@@ -283,13 +283,13 @@
+--- orig/app/src/main/java/ru/fadis/music/MainActivity.kt
++++ new/app/src/main/java/ru/fadis/music/MainActivity.kt
+@@ -283,12 +283,12 @@
          override fun onPlaybackStateChanged(state: Int) {
              audioSessionId = MusicPlaybackService.currentAudioSessionId
              duration = resolvedDuration(latestCurrentTrack)
@@ -48,13 +46,16 @@ diff --git a/app/src/main/java/ru/fadis/music/MainActivity.kt b/app/src/main/jav
          visualLevel = (spectrum.maxOrNull() ?: 0.05f).coerceIn(0.05f, 1f)
          delay(100)
      }
-diff --git a/app/build.gradle.kts b/app/build.gradle.kts
---- a/app/build.gradle.kts
-+++ b/app/build.gradle.kts
-@@ -13,7 +13,7 @@ android {
+--- orig/app/build.gradle.kts
++++ new/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "ru.fadis.music"
          minSdk = 26
          targetSdk = 35
 -        versionCode = 9
 -        versionName = "1.3.4"
 +        versionCode = 10
 +        versionName = "1.3.5"
+     }
+ 
+     buildFeatures { compose = true }
