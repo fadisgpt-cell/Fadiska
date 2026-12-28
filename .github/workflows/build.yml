@@ -238,6 +238,8 @@ jobs:
           src = src[:hstart] + header + src[hend:]
 
           src = src.replace("Color(0xFFFFF7F7)", "Color(0xFF0B070A)")
+          src = src.replace("window.statusBarColor = android.graphics.Color.rgb(153, 17, 39)", "window.statusBarColor = android.graphics.Color.rgb(16, 7, 12)")
+          src = src.replace("window.navigationBarColor = android.graphics.Color.rgb(112, 12, 30)", "window.navigationBarColor = android.graphics.Color.rgb(23, 13, 19)")
           src = src.replace(
               "Modifier.fillMaxWidth().background(Color(0xFF0B070A)).padding(horizontal = 10.dp, vertical = 7.dp)",
               "Modifier.fillMaxWidth().background(Color(0xFF0B070A)).padding(horizontal = 12.dp, vertical = 9.dp)"
@@ -263,7 +265,7 @@ jobs:
               "Modifier.fillMaxWidth().background(Color(0xFFFFE8EB)).clickable { onOpen() }",
               "Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF3B1020), Color(0xFF1B1017), Color(0xFF541326)))).clickable { onOpen() }"
           )
-          src, count = re.subn(r'Text\\("Версия [^"]+"\\)', 'Text("Версия 1.4.0")', src)
+          src, count = re.subn(r'Text\("Версия [^"]+"\)', 'Text("Версия 1.4.0")', src)
           if count != 1:
               raise SystemExit(f"Expected one About version label, found {count}.")
           if "Header(spectrum = spectrum, playing = isPlaying)" not in src or "private fun Header(spectrum: List<Float>, playing: Boolean)" not in src:
