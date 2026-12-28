@@ -2,7 +2,7 @@ name: Build FADIS MUSIC APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fadis-fullscreen-1.4.4" ]
   workflow_dispatch:
 
 permissions:
@@ -541,6 +541,15 @@ jobs:
           grep -q 'player.seekToNextMediaItem()' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'versionName = "1.4.3"' extracted/app/build.gradle.kts
           grep -q 'versionCode = 14' extracted/app/build.gradle.kts
+
+      - name: Apply full-screen 3D player and saved playback state
+        run: |
+          python3 .github/scripts/apply_fullscreen_player_144.py
+          grep -q 'versionName = "1.4.4"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 15' extracted/app/build.gradle.kts
+          grep -q 'DialogProperties(usePlatformDefaultWidth = false' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'Восстановлен последний трек. Нажмите Play' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'Очередь воспроизведения' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
 
       - name: Print generated Kotlin around compile error
         run: |
