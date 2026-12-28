@@ -643,27 +643,6 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.4.9 source validation failed.")
           PY
 
-      - name: Apply FADIS MUSIC 1.4.9 stability and bass-reactive disc fix
-        run: |
-          python3 .github/scripts/apply_player_refinements_149.py
-          python3 - <<'PY'
-          from pathlib import Path
-          gradle = Path("extracted/app/build.gradle.kts").read_text()
-          src = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
-          checks = {
-              "version": 'versionName = "1.4.9"' in gradle and "versionCode = 20" in gradle,
-              "experimental beat detector removed": "previousMagnitudes" not in src and "beatCounter" not in src and "normalizedFlux" not in src,
-              "spectrum visualizer retained": "spectrum = smoothSpectrum(spectrum, nextSpectrum)" in src,
-              "bass response restored": "kotlin.math.sqrt(bassPulse) * 0.22f" in src,
-              "RW label retained": '"RW"' in src and "rotationZ = discRotation" in src,
-              "mini-player retained": "private fun MiniPlayer(" in src,
-          }
-          for name, ok in checks.items():
-              print(f"{name}: {'OK' if ok else 'MISSING'}")
-          if not all(checks.values()):
-              raise SystemExit("FADIS MUSIC 1.4.9 source validation failed.")
-          PY
-
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
