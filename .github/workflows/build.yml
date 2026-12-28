@@ -709,6 +709,32 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.6.0 validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.7.0 extended features
+        run: |
+          python3 .github/scripts/apply_feature_pack_170.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("extracted/app")
+          src = (root / "src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          gradle = (root / "build.gradle.kts").read_text()
+          manifest = ET.parse(root / "src/main/AndroidManifest.xml").getroot()
+          checks = {
+              "folder library": 'filter == "Папки"' in src and "folderColumn" in src,
+              "bass boost and virtualizer": "BassBoost(0, audioSessionId)" in src and "Virtualizer(0, audioSessionId)" in src,
+              "backup": "exportBackupLauncher" in src and "importBackupLauncher" in src,
+              "3D scenes": 'listOf("Кольцо", "Спектр", "Волны")' in src,
+              "widget provider source": (root / "src/main/java/ru/fadis/music/FadisMusicWidgetProvider.kt").exists(),
+              "widget layout": (root / "src/main/res/layout/fadis_music_widget.xml").exists(),
+              "widget receiver": any(node.tag == "receiver" and node.attrib.get("{http://schemas.android.com/apk/res/android}name") == ".FadisMusicWidgetProvider" for node in manifest.find("application")),
+              "version": 'versionName = "1.7.0"' in gradle and "versionCode = 24" in gradle,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.7.0 validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
