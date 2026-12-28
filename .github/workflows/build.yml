@@ -56,7 +56,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          nl = chr(10)
           root = Path("extracted/app/src/main/java/ru/fadis/music")
           service = root / "MusicPlaybackService.kt"
           activity = root / "MainActivity.kt"
@@ -66,12 +66,13 @@ jobs:
           if "import androidx.media3.extractor.ts.AdtsExtractor" not in src:
               src = src.replace(
                   "import androidx.media3.extractor.mp3.Mp3Extractor",
-                  "import androidx.media3.extractor.mp3.Mp3Extractor\\nimport androidx.media3.extractor.ts.AdtsExtractor"
+                  "import androidx.media3.extractor.mp3.Mp3Extractor" + nl +
+                  "import androidx.media3.extractor.ts.AdtsExtractor"
               )
           old_factory = "val mp3Extractors = DefaultExtractorsFactory().setMp3ExtractorFlags("
           new_factory = (
-              "val mp3Extractors = DefaultExtractorsFactory()\\n"
-              "            .setAdtsExtractorFlags(AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS)\\n"
+              "val mp3Extractors = DefaultExtractorsFactory()" + nl +
+              "            .setAdtsExtractorFlags(AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS)" + nl +
               "            .setMp3ExtractorFlags("
           )
           if "setAdtsExtractorFlags(" not in src:
@@ -81,14 +82,18 @@ jobs:
           service.write_text(src)
 
           ui = activity.read_text()
-          ui, count = re.subn(
-              r"canSeek = player\\.isCurrentMediaItemSeekable \\|\\| (?:latestCurrentTrack|currentTrack) != null",
-              "canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)",
-              ui
+          seek_command = "canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)"
+          ui = ui.replace(
+              "canSeek = player.isCurrentMediaItemSeekable || latestCurrentTrack != null",
+              seek_command
+          )
+          ui = ui.replace(
+              "canSeek = player.isCurrentMediaItemSeekable || currentTrack != null",
+              seek_command
           )
           if "canSeek = player.isCurrentMediaItemSeekable ||" in ui:
               raise SystemExit("A permissive seek fallback remains in MainActivity.kt.")
-          if count < 2 and "canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)" not in ui:
+          if seek_command not in ui:
               raise SystemExit("Seek availability logic was not updated.")
           activity.write_text(ui)
 
