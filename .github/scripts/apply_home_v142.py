@@ -246,3 +246,94 @@ g = g.replace("versionCode = 12", "versionCode = 13", 1)
 g = g.replace('versionName = "1.4.1"', 'versionName = "1.4.2"', 1)
 gradle.write_text(g)
 print("Applied 1.4.2 home transport controls and full-screen reactive gradient.")
+
+
+# FADIS MUSIC 1.4.3: keep track selection in the library non-modal,
+# open the full player only from the Home "Now Playing" card, and merge
+# the strobe pulse into the fullscreen music visualizer.
+src = activity.read_text()
+
+track_start = src.index('"Все треки" -> TrackLibrary(')
+radio_start = src.index('"Радиостанции" -> RadioPage(', track_start)
+track_branch = src[track_start:radio_start]
+if "playerOpen = true" in track_branch:
+    track_branch = track_branch.replace("playerOpen = true", "playerOpen = false", 1)
+src = src[:track_start] + track_branch + src[radio_start:]
+
+radio_start = src.index('"Радиостанции" -> RadioPage(')
+settings_start = src.index('"Настройки" -> SettingsPage(', radio_start)
+radio_branch = src[radio_start:settings_start]
+if "playerOpen = true" in radio_branch:
+    radio_branch = radio_branch.replace("playerOpen = true", "playerOpen = false", 1)
+src = src[:radio_start] + radio_branch + src[settings_start:]
+
+mini_pattern = r'(?s)        if \(currentTrack != null \|\| currentStation != null\) \{\s*MiniPlayer\(.*?\n        \}\s*\n        NavigationBar'
+src, mini_count = re.subn(mini_pattern, "        NavigationBar", src, count=1)
+if mini_count != 1:
+    raise SystemExit("Не удалось безопасно убрать нижнее мини-окно плеера.")
+
+top_pattern = r'(?s)        Row\(\s*Modifier\.fillMaxWidth\(\)\.background\(Color\.Transparent\)\.padding\(horizontal = 12\.dp, vertical = 9\.dp\),.*?\n        \}\s*\n        // Constrain the selected page'
+top_replacement = """        Button(onClick = {
+            visualizerMode = "Светомузыка"
+            if (hasRecordPermission) visualizerOpen = true
+            else recordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp).height(46.dp),
+            shape = RoundedCornerShape(16.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 7.dp, pressedElevation = 1.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7193B), contentColor = Color.White)) {
+            Icon(Icons.Default.Waves, null)
+            Spacer(Modifier.width(7.dp))
+            Text("Светомузыка", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        // Constrain the selected page"""
+src, top_count = re.subn(top_pattern, top_replacement, src, count=1)
+if top_count != 1:
+    raise SystemExit("Не удалось объединить верхние кнопки светомузыки и стробоскопа.")
+
+src = src.replace('    var autoMode by remember { mutableStateOf(false) }\n', '', 1)
+src = src.replace('    var strobeSpeed by remember { mutableFloatStateOf(420f) }\n', '    var strobeSpeed by remember { mutableFloatStateOf(420f) }\n    var strobeEnabled by remember { mutableStateOf(false) }\n', 1)
+auto_pattern = r'(?s)    LaunchedEffect\(autoMode, mode\) \{.*?\n    \}\n    val strobePhase'
+src, auto_count = re.subn(auto_pattern, '    val strobePhase', src, count=1)
+if auto_count != 1:
+    raise SystemExit("Не найден автоматический переключатель режима стробоскопа.")
+src = src.replace('if (mode == "Стробоскоп") {', 'if (strobeEnabled) {', 1)
+
+controls_pattern = r'(?s)                Row\(horizontalArrangement = Arrangement\.spacedBy\(8\.dp\), verticalAlignment = Alignment\.CenterVertically\) \{\s*Button\(onClick = \{ onModeChange\("Светомузыка"\); autoMode = false \}.*?\n                \}'
+controls_replacement = """                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = { strobeEnabled = !strobeEnabled },
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (strobeEnabled) Color(0xFFB51F38) else Color(0xAA20202B)
+                        )
+                    ) {
+                        Icon(Icons.Default.Bolt, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (strobeEnabled) "Импульсы: ВКЛ" else "Импульсы: ВЫКЛ", fontSize = 12.sp)
+                    }
+                }"""
+src, controls_count = re.subn(controls_pattern, controls_replacement, src, count=1)
+if controls_count != 1:
+    raise SystemExit("Не удалось встроить управление импульсами в светомузыку.")
+
+if 'Text("СТРОБОСКОП · FULLSCREEN"' in src:
+    src = src.replace('Text("${mode.uppercase()} · FULLSCREEN"', 'Text("СВЕТОМУЗЫКА · FULLSCREEN"', 1)
+
+if 'playerOpen = true' not in src:
+    raise SystemExit("Потерян обработчик открытия полноэкранного плеера.")
+if 'onOpenPlayer = { if (currentTrack != null || currentStation != null) playerOpen = true }' not in src:
+    raise SystemExit("Открытие плеера из карточки «Сейчас играет» не сохранено.")
+if 'Text("Стробоскоп"' in src:
+    raise SystemExit("В интерфейсе осталась отдельная кнопка «Стробоскоп».")
+
+activity.write_text(src)
+
+g = gradle.read_text()
+if 'versionName = "1.4.2"' not in g or "versionCode = 13" not in g:
+    raise SystemExit("Не подтверждена исходная версия 1.4.2.")
+g = g.replace("versionCode = 13", "versionCode = 14", 1)
+g = g.replace('versionName = "1.4.2"', 'versionName = "1.4.3"', 1)
+if 'versionName = "1.4.3"' not in g or "versionCode = 14" not in g:
+    raise SystemExit("Не удалось установить версию 1.4.3.")
+gradle.write_text(g)
+print("Applied 1.4.3: non-modal track selection and integrated strobe pulses.")
