@@ -149,7 +149,7 @@ if manual in s:s=s.replace(manual,'''                    context.getSharedPrefer
                         .putString("@{track.id}_title", editTitle)''',1)
 s=s.replace("@{",chr(36)+"{")
 v=v.replace("versionCode = 25","versionCode = 27",1).replace('versionName = "1.8.0"','versionName = "1.9.1"',1)
-if 'versionName = "1.9.0"' not in v or "versionCode = 26" not in v:raise SystemExit("Version update failed")
+if 'versionName = "1.9.1"' not in v or "versionCode = 27" not in v:raise SystemExit("Version update failed")
 ET.register_namespace("android","http://schemas.android.com/apk/res/android")
 tree=ET.parse(m);root=tree.getroot();ns="{http://schemas.android.com/apk/res/android}"
 if not any(x.tag=="uses-permission" and x.get(ns+"name")=="android.permission.INTERNET" for x in root):
@@ -160,6 +160,6 @@ checks={"resolver":"musicbrainz.org/ws/2/recording/" in s,"embedded tags":"Media
 "confidence":"score>=85" in s,"cache":'getSharedPreferences("auto_metadata"' in s,
 "async":"metadataScope.launch" in s and "withContext(Dispatchers.IO)" in s,
 "permission":any(x.tag=="uses-permission" and x.get(ns+"name")=="android.permission.INTERNET" for x in root),
-"version":'versionName = "1.9.0"' in v and "versionCode = 26" in v}
+"version":'versionName = "1.9.1"' in v and "versionCode = 27" in v}
 for k,x in checks.items():print(k, "OK" if x else "MISSING")
 if not all(checks.values()):raise SystemExit("Metadata patch checks failed")
