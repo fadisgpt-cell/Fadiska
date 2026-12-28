@@ -360,3 +360,5 @@ print("AcoustID/Chromaprint integration applied.")
 # Integrated into the 1.9.1 APK workflow after the metadata baseline patch.
 
 # Native Chromaprint is built locally with patched JNI allocation and ownership handling.
+
+# Trigger build with the corrected Android SDK toolchain step.
