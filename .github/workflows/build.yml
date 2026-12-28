@@ -338,7 +338,7 @@ jobs:
               case_indent + '    onOpenRadio = { page = "Радиостанции" },\n' +
               case_indent + '    onOpenSettings = { page = "Настройки" },\n' +
               case_indent + '    onOpenPlayer = { if (currentTrack != null || currentStation != null) playerOpen = true }\n' +
-              case_indent + '),\n' +
+              case_indent + ')\n' +
               case_indent + '"Все треки" -> TrackLibrary('
           )
           src = src[:match.start()] + dashboard_branch + src[match.end():]
