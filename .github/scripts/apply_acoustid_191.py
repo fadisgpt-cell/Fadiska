@@ -1,21 +1,110 @@
 from pathlib import Path
+import subprocess
+import re
 
 root=Path("extracted")
 p=root/"app/src/main/java/ru/fadis/music/MainActivity.kt"
 g=root/"app/build.gradle.kts"
 settings=root/"settings.gradle.kts"
-s=p.read_text(); gradle=g.read_text(); cfg=settings.read_text()
+root_gradle=root/"build.gradle.kts"
+s=p.read_text(); gradle=g.read_text(); cfg=settings.read_text(); root_g=root_gradle.read_text()
 if 'versionName = "1.9.1"' not in gradle or "versionCode = 27" not in gradle:
     raise SystemExit("Expected 1.9.1 source baseline.")
 
-if 'com.github.cy745:fpcalc:75daa4514f' not in gradle:
-    gradle=gradle.replace("dependencies {","dependencies {\n    implementation(\"com.github.cy745:fpcalc:75daa4514f\")",1)
-if "https://jitpack.io" not in cfg:
-    pos=cfg.find("dependencyResolutionManagement {")
-    repo=cfg.find("mavenCentral()",pos)
-    if pos<0 or repo<0: raise SystemExit("Dependency repository anchor missing.")
-    end=repo+len("mavenCentral()")
-    cfg=cfg[:end]+'\n        maven(url = "https://jitpack.io")'+cfg[end:]
+# Clone and locally build the Android Chromaprint wrapper. Patch upstream JNI defects before compiling it.
+upstream=Path("fpcalc-upstream")
+if not upstream.exists():
+    subprocess.run(["git","clone","--depth","1","--recurse-submodules","https://github.com/cy745/fpcalc.git",str(upstream)],check=True)
+jni_header=upstream/"fpcalc/src/main/cpp/fpcalc_jni.h"
+jni_cpp=upstream/"fpcalc/src/main/cpp/fpcalc_jni.cpp"
+header=jni_header.read_text()
+cpp=jni_cpp.read_text()
+if "#include <cstdarg>" not in header:
+    header=header.replace("#include <cstdlib>","#include <cstdlib>\n#include <cstdarg>\n#include <cstdio>",1)
+header=re.sub(r"    bool printFingerprint\(char \*str, bool is_raw\) \{.*?\n    \}", """    bool printFingerprint(char *str, bool is_raw) {
+        if (str == nullptr) return false;
+        const size_t char_size = strlen(str);
+        char *copy = (char *) malloc((char_size + 1) * sizeof(char));
+        if (copy == nullptr) return false;
+        memcpy(copy, str, char_size + 1);
+        if (is_raw) {
+            free(raw_fingerprint);
+            raw_fingerprint = copy;
+        } else {
+            free(fingerprint);
+            fingerprint = copy;
+        }
+        return true;
+    }""",header,count=1,flags=re.S)
+header=re.sub(r"    bool printError\(const char \*format, \.\.\.\) \{.*?\n    \}", """    bool printError(const char *format, ...) {
+        if (format == nullptr) return false;
+        va_list args;
+        va_start(args, format);
+        va_list measure;
+        va_copy(measure, args);
+        const int length = vsnprintf(nullptr, 0, format, measure);
+        va_end(measure);
+        if (length < 0) { va_end(args); return false; }
+        char *buffer = (char *) malloc((static_cast<size_t>(length) + 1) * sizeof(char));
+        if (buffer == nullptr) { va_end(args); return false; }
+        va_list render;
+        va_copy(render, args);
+        const int written = vsnprintf(buffer, static_cast<size_t>(length) + 1, format, render);
+        va_end(render);
+        va_end(args);
+        if (written < 0) { free(buffer); return false; }
+        free(error_message);
+        error_message = buffer;
+        return true;
+    }""",header,count=1,flags=re.S)
+old_path="""    if (target_file_path_str != nullptr) {
+        params_->target_file_path = env->GetStringUTFChars(target_file_path_str, &is_copy);
+    }"""
+new_path="""    if (target_file_path_str != nullptr) {
+        const char *utf_path = env->GetStringUTFChars(target_file_path_str, &is_copy);
+        if (utf_path != nullptr) {
+            const size_t path_len = strlen(utf_path);
+            char *path_copy = (char *) malloc(path_len + 1);
+            if (path_copy != nullptr) {
+                memcpy(path_copy, utf_path, path_len + 1);
+                params_->target_file_path = path_copy;
+            }
+            env->ReleaseStringUTFChars(target_file_path_str, utf_path);
+        }
+    }"""
+if old_path in header: header=header.replace(old_path,new_path,1)
+if "free(result);" not in header: raise SystemExit("Upstream result free() anchor missing.")
+header=header.replace("    free(result);","    delete result;",1)
+old_jni="""    FpcalcParams *params_ = jobjectToStruct(env, thiz, params);
+    FpcalcResult *result = fpcalc_main(params_);
+    return structToJobject(env, thiz, result);"""
+new_jni="""    FpcalcParams *params_ = jobjectToStruct(env, thiz, params);
+    FpcalcResult *result = fpcalc_main(params_);
+    if (params_->target_file_path != nullptr) free((void *) params_->target_file_path);
+    delete params_;
+    return structToJobject(env, thiz, result);"""
+if old_jni not in cpp: raise SystemExit("JNI parameter lifecycle anchor missing.")
+cpp=cpp.replace(old_jni,new_jni,1)
+if "char_size + 1" not in header or "delete result;" not in header or "ReleaseStringUTFChars" not in header:
+    raise SystemExit("Native safety patch incomplete.")
+jni_header.write_text(header)
+jni_cpp.write_text(cpp)
+
+gradle=gradle.replace('    implementation("com.github.cy745:fpcalc:75daa4514f")\n',"")
+if 'implementation(project(":fpcalc"))' not in gradle:
+    gradle=gradle.replace("dependencies {",'dependencies {\n    implementation(project(":fpcalc"))',1)
+cfg=cfg.replace('\n        maven(url = "https://jitpack.io")',"")
+if 'include(":fpcalc")' not in cfg:
+    cfg += '\ninclude(":fpcalc")\nproject(":fpcalc").projectDir = file("../fpcalc-upstream/fpcalc")\n'
+module_gradle=upstream/"fpcalc/build.gradle.kts"
+mg=module_gradle.read_text()
+mg=mg.replace('    id("com.vanniktech.maven.publish") version "0.28.0"\n',"")
+mg=re.sub(r"\nmavenPublishing \{.*?\n\}\n(?=\ndependencies)", "\n", mg, flags=re.S)
+module_gradle.write_text(mg)
+if 'id("com.android.library")' not in root_g:
+    match=re.search(r'id\("com.android.application"\)\s+version\s+"([^"]+)"\s+apply false',root_g)
+    if not match: raise SystemExit("Could not derive Android Gradle Plugin version.")
+    root_g=root_g.replace("plugins {",'plugins {\n    id("com.android.library") version "'+match.group(1)+'" apply false',1)
 
 for line,anchor in [
     ("import com.lalilu.fpcalc.Fpcalc\n","import androidx.media3.session.SessionToken\n"),
@@ -220,10 +309,10 @@ if "if (identifyTrack != null) {" not in s:
 """
     s=s.replace(marker,dialog+marker,1)
 
-p.write_text(s); g.write_text(gradle); settings.write_text(cfg)
+p.write_text(s); g.write_text(gradle); settings.write_text(cfg); root_gradle.write_text(root_g)
 checks={
- "pinned fpcalc dependency":'com.github.cy745:fpcalc:75daa4514f' in gradle,
- "JitPack repository":"https://jitpack.io" in cfg,
+ local fpcalc dependency":'implementation(project(":fpcalc"))' in gradle,
+ local fpcalc module":"project(":fpcalc").projectDir" in cfg,
  "Chromaprint native call":"Fpcalc.calc(FpcalcParams(targetFd=it.fd,gMaxDuration=120))" in s,
  "AcoustID request":"https://api.acoustid.org/v2/lookup" in s and 'requestMethod="POST"' in s,
  "application key header":'Acoustid-App-Key' in s,
