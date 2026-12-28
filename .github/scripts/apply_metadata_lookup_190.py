@@ -17,7 +17,7 @@ helper=r'''
 private suspend fun resolveTrackMetadata(context: Context, track: Track): Track? = withContext(Dispatchers.IO) {
     fun valid(x:String?)=x.orEmpty().trim().let{it.isNotBlank() && !it.equals("<unknown>",true) &&
         !it.equals("unknown",true) && !it.contains("неизвест",true) && !it.equals("без названия",true)}
-    fun clean(x:String?)=x.orEmpty().replace(Regex("\\\\.[^.]+$"),"").replace('_',' ').trim()
+    fun clean(x:String?)=x.orEmpty().replace(Regex("\\.[^.]+$"),"").replace('_',' ').trim()
     fun split(x:String):Pair<String,String>? {
         for(sep in listOf(" - "," — "," – "," | ")) { val i=x.indexOf(sep)
             if(i>1 && i<x.length-sep.length-1) return x.substring(0,i).trim() to x.substring(i+sep.length).trim()
@@ -117,7 +117,13 @@ new2='''                currentTrack = selectedTrack
                     val t = selectedTrack
                     metadataScope.launch {
                         try {
-                            delay(1100L)
+                            val waitMs = synchronized(metadataPrefs) {
+                                val now = System.currentTimeMillis()
+                                val next = maxOf(now, metadataPrefs.getLong("_last_request_at", 0L) + 1100L)
+                                metadataPrefs.edit().putLong("_last_request_at", next).apply()
+                                (next - now).coerceAtLeast(0L)
+                            }
+                            delay(waitMs)
                             val fixed = resolveTrackMetadata(context, t)
                             if (fixed != null && (fixed.title != t.title || fixed.artist != t.artist || fixed.album != t.album || fixed.year != t.year)) {
                                 metadataPrefs.edit().putString("@{t.id}_title",fixed.title).putString("@{t.id}_artist",fixed.artist)
@@ -126,7 +132,7 @@ new2='''                currentTrack = selectedTrack
                                 tracks = tracks.map { if(it.id==t.id) fixed else it }
                                 if(currentTrack?.id==t.id) currentTrack=fixed
                                 message="Метаданные уточнены: @{fixed.artist} — @{fixed.title}"
-                            } else metadataPrefs.edit().putBoolean("@{t.id}_checked",true).apply()
+                            } else { /* no confident match; retry on a later play */ }
                         } finally { metadataInFlight.remove(t.id) }
                     }
                 }'''
