@@ -600,8 +600,8 @@ jobs:
     if (playerOpen) {''', 1)
 
           # Header becomes a clean logo area; the global background now carries the audio response.
-          hstart = src.index("@Composable\\nprivate fun Header(")
-          hend = src.index("\\n\\n@Composable\\nprivate fun HomeDashboard(", hstart)
+          hstart = src.index("@Composable\nprivate fun Header(")
+          hend = src.index("\n\n@Composable\nprivate fun HomeDashboard(", hstart)
           header = '''@Composable
           private fun Header(spectrum: List<Float>, playing: Boolean) {
               val energy = if (playing && spectrum.isNotEmpty()) {
@@ -667,8 +667,8 @@ jobs:
           src = src.replace(call, replacement, 1)
 
           # Replace the home dashboard as one unit, retaining the existing navigation cards.
-          start = src.index("@Composable\\nprivate fun HomeDashboard(")
-          end = src.index("\\n\\n@Composable\\nprivate fun HomeMenuCard(", start)
+          start = src.index("@Composable\nprivate fun HomeDashboard(")
+          end = src.index("\n\n@Composable\nprivate fun HomeMenuCard(", start)
           home = r'''@Composable
           private fun HomeDashboard(
               title: String,
@@ -818,8 +818,8 @@ jobs:
 
           # Gradient tiles, rather than flat blocks.
           src = src.replace(
-              'color = Color(0xFF21131B),\\n        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x77FF587B))',
-              'color = Color.Transparent,\\n        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x77FF7893))',
+              'color = Color(0xFF21131B),\n        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x77FF587B))',
+              'color = Color.Transparent,\n        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x77FF7893))',
               1
           )
           src = src.replace(
