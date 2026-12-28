@@ -343,7 +343,7 @@ checks={
  'native result deallocation fixed': "delete result;" in header,
  'JNI string released': "ReleaseStringUTFChars" in header,
  'JNI params freed': "delete params_;" in cpp,
- 'Chromaprint native call': "Fpcalc.calc(FpcalcParams(targetFd=it.fd,gMaxDuration=120))" in s,
+ 'Chromaprint native call': "Fpcalc.calc(FpcalcParams(targetFd=fd.fd,gMaxDuration=120))" in s,
  'AcoustID request': "https://api.acoustid.org/v2/lookup" in s and 'requestMethod="POST"' in s,
  'application key header': 'Acoustid-App-Key' in s,
  'user key header': 'Acoustid-User-Key' in s,
