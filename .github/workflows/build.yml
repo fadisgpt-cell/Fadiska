@@ -363,12 +363,12 @@ jobs:
           if old_icon in src:
               src = src.replace(old_icon, new_icon, 1)
           else:
-              icon_pattern = r'(?s)(val icon = when\\s*\\(item\\)\\s*\\{).*?(\\n\\s*\\})'
-              icon_replacement = r'''\\1
+              icon_pattern = r'(?s)(val icon = when\s*\(item\)\s*\{).*?(\n\s*\})'
+              icon_replacement = r'''\1
                       "Главная" -> Icons.Default.Home
                       "Все треки" -> Icons.Default.LibraryMusic
                       "Радиостанции" -> Icons.Default.Radio
-                      else -> Icons.Default.Tune\\2'''
+                      else -> Icons.Default.Tune\2'''
               src, icon_count = re.subn(icon_pattern, icon_replacement, src, count=1)
               if icon_count != 1:
                   raise SystemExit("Не найден безопасно распознаваемый блок иконок навигации.")
