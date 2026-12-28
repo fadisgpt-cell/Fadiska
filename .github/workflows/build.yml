@@ -327,18 +327,18 @@ jobs:
               raise SystemExit("Не найден блок маршрутизации страниц; остановка без изменения.")
           indent, case_indent = match.group(1), match.group(2)
           dashboard_branch = (
-              indent + 'when (page) {\\n' +
-              case_indent + '"Главная" -> HomeDashboard(\\n' +
-              case_indent + '    title = currentTrack?.title ?: currentStation?.name.orEmpty(),\\n' +
-              case_indent + '    artist = currentTrack?.artist ?: if (currentStation != null) "Интернет-радио" else "Выбери трек из своей библиотеки",\\n' +
-              case_indent + '    playing = isPlaying,\\n' +
-              case_indent + '    hasTrack = currentTrack != null || currentStation != null,\\n' +
-              case_indent + '    onPlay = { if (player.isPlaying) player.pause() else if (currentTrack != null || currentStation != null) player.play() else page = "Все треки" },\\n' +
-              case_indent + '    onOpenTracks = { page = "Все треки" },\\n' +
-              case_indent + '    onOpenRadio = { page = "Радиостанции" },\\n' +
-              case_indent + '    onOpenSettings = { page = "Настройки" },\\n' +
-              case_indent + '    onOpenPlayer = { if (currentTrack != null || currentStation != null) playerOpen = true }\\n' +
-              case_indent + '),\\n' +
+              indent + 'when (page) {\n' +
+              case_indent + '"Главная" -> HomeDashboard(\n' +
+              case_indent + '    title = currentTrack?.title ?: currentStation?.name.orEmpty(),\n' +
+              case_indent + '    artist = currentTrack?.artist ?: if (currentStation != null) "Интернет-радио" else "Выбери трек из своей библиотеки",\n' +
+              case_indent + '    playing = isPlaying,\n' +
+              case_indent + '    hasTrack = currentTrack != null || currentStation != null,\n' +
+              case_indent + '    onPlay = { if (player.isPlaying) player.pause() else if (currentTrack != null || currentStation != null) player.play() else page = "Все треки" },\n' +
+              case_indent + '    onOpenTracks = { page = "Все треки" },\n' +
+              case_indent + '    onOpenRadio = { page = "Радиостанции" },\n' +
+              case_indent + '    onOpenSettings = { page = "Настройки" },\n' +
+              case_indent + '    onOpenPlayer = { if (currentTrack != null || currentStation != null) playerOpen = true }\n' +
+              case_indent + '),\n' +
               case_indent + '"Все треки" -> TrackLibrary('
           )
           src = src[:match.start()] + dashboard_branch + src[match.end():]
