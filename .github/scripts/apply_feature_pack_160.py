@@ -110,7 +110,19 @@ src = src.replace(
                             "Поп" -> listOf(0.35f, 0.25f, 0.05f, -0.10f, -0.05f, 0.15f, 0.35f, 0.40f, 0.35f, 0.25f)
                             else -> List(bandValues.size) { 0f }
                         }
-                        values.take(bandValues.size).forEachIndexed { index, value -> onBandChange(index, value) }
+                        values.take(bandValues.size).forEachIndexed { index, value ->
+                            val eq = equalizer
+                            if (eq != null && index < eq.numberOfBands.toInt()) {
+                                bandValues = bandValues.toMutableList().also { it[index] = value }
+                                try {
+                                    val range = eq.bandLevelRange
+                                    val raw = range[0] + ((value + 1f) / 2f) * (range[1] - range[0])
+                                    eq.setBandLevel(index.toShort(), raw.toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort())
+                                } catch (_: Exception) {
+                                    message = "Не удалось применить пресет эквалайзера"
+                                }
+                            }
+                        }
                     },
                     sleepMinutes = sleepTimerMinutes,
                     onSleepTimer = { sleepTimerMinutes = it }
