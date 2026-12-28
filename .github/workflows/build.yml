@@ -666,6 +666,26 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.5.0 UI source validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.5.1 back navigation
+        run: |
+          python3 .github/scripts/apply_back_navigation_151.py
+          python3 - <<'PY'
+          from pathlib import Path
+          src = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          gradle = Path("extracted/app/build.gradle.kts").read_text()
+          checks = {
+              "back handler": "BackHandler {" in src,
+              "double press": "now - lastHomeBackAt <= 2_000L" in src,
+              "minimize task": "hostActivity?.moveTaskToBack(true)" in src,
+              "home navigation": 'page != "Главная" -> {' in src,
+              "version": 'versionName = "1.5.1"' in gradle and "versionCode = 22" in gradle,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.5.1 back-navigation validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
