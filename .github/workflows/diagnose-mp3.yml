@@ -14,51 +14,52 @@ jobs:
       - name: Prepare diagnostics
         run: |
           mkdir -p diagnostics/audio diagnostics/source
-          find test-audio -maxdepth 1 -type f -iname '*.mp3' -exec cp -- '{}' diagnostics/audio/ \;
+          find test-audio -maxdepth 1 -type f -iname '*.mp3' -exec cp -- '{}' diagnostics/audio/ ;
           ls -lh diagnostics/audio
-      - name: Inspect audio metadata and MP3 frame headers
+      - name: Inspect audio containers and codecs
         run: |
-          python3 -m pip install --quiet mutagen
-          python3 - <<'PY' | tee diagnostics/audio-report.txt
-          from pathlib import Path
-          from mutagen.mp3 import MP3
-          for p in sorted(Path("diagnostics/audio").glob("*.mp3")):
-              print("\\nFILE:", p.name, "SIZE:", p.stat().st_size)
-              try:
-                  a=MP3(p)
-                  i=a.info
-                  print("duration:", round(i.length,3), "bitrate:", i.bitrate, "sample_rate:", i.sample_rate, "channels:", i.channels, "version:", i.version, "layer:", i.layer, "mode:", i.mode, "protected:", i.protected, "sketchy:", i.sketchy)
-                  with p.open("rb") as f: head=f.read(1024*1024)
-                  for marker in (b"Xing", b"Info", b"VBRI"):
-                      print(marker.decode()+":", head.find(marker))
-                  print("first_32_bytes:", head[:32].hex())
-              except Exception as e:
-                  print("ERROR:", repr(e))
-          PY
-      - name: Extract and inspect application source
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          {
+            for f in diagnostics/audio/*; do
+              echo
+              echo "===== $f ====="
+              file "$f"
+              ffprobe -v error -show_entries format=format_name,duration:stream=codec_name,profile,sample_rate,channels -of default=noprint_wrappers=1 "$f"
+              od -An -tx1 -N32 "$f"
+            done
+          } | tee diagnostics/audio-report.txt
+      - name: Extract and inspect all application sources
         run: |
           unzip -q FADIS_MUSIC_GitHub_Project.zip -d extracted
           python3 - <<'PY' | tee diagnostics/source-report.txt
           from pathlib import Path
           import re, shutil
-          root=Path("extracted/app/src/main/java/ru/fadis/music")
-          for name in ("MainActivity.kt","MusicPlaybackService.kt"):
-              p=root/name
-              if not p.exists():
-                  print("MISSING",p); continue
-              shutil.copy2(p, Path("diagnostics/source")/name)
+          base=Path("extracted")
+          files=list(base.rglob("*.kt"))
+          print("KOTLIN FILES:")
+          for p in files: print(p)
+          for p in files:
+              rel=p.relative_to(base)
+              dest=Path("diagnostics/source")/rel
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(p,dest)
               lines=p.read_text(errors="replace").splitlines()
-              print("\\n===== ",name,"(",len(lines),"lines ) =====")
-              pats=re.compile(r"ExoPlayer|MediaController|SessionToken|MediaItem|setMediaItem|setMediaItems|addMediaItem|seekTo|Slider|resolvedDuration|Track\\(|data class Track|contentResolver|Uri\\.")
+              print("\\n===== ",rel,"(",len(lines),"lines ) =====")
+              pats=re.compile(r"ExoPlayer|DefaultExtractorsFactory|AdtsExtractor|FLAG_ENABLE_CONSTANT_BITRATE_SEEKING|MediaController|SessionToken|MediaItem|setMediaItem|setMediaItems|seekTo|Slider|resolvedDuration|Track\\(|data class Track|contentResolver|Uri\\.")
               hits=[i for i,s in enumerate(lines) if pats.search(s)]
               spans=[]
               for i in hits:
-                  a=max(0,i-5); b=min(len(lines),i+9)
+                  a=max(0,i-8); b=min(len(lines),i+13)
                   if spans and a<=spans[-1][1]: spans[-1]=(spans[-1][0],max(spans[-1][1],b))
                   else: spans.append((a,b))
               for a,b in spans:
                   print(f"--- lines {a+1}-{b} ---")
                   for j in range(a,b): print(f"{j+1}: {lines[j]}")
+          for p in base.rglob("*.gradle*"):
+              if p.is_file():
+                  print("\\n===== BUILD FILE",p.relative_to(base),"=====")
+                  print(p.read_text(errors="replace")[:20000])
           PY
       - name: Upload diagnostics
         uses: actions/upload-artifact@v4
