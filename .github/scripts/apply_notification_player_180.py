@@ -51,6 +51,9 @@ elif "setSessionActivity(sessionActivity)" not in svc or "setMediaNotificationPr
 service.write_text(svc)
 
 # Deliver notification taps to Compose, including when the Activity already exists.
+if "import android.content.Intent" not in act:
+    act = act.replace("import android.content.ContextWrapper\n", "import android.content.ContextWrapper\nimport android.content.Intent\n", 1)
+
 if "ACTION_OPEN_PLAYER" not in act:
     old_activity = """class MainActivity : ComponentActivity() {
 override fun onCreate(savedInstanceState: Bundle?) {
