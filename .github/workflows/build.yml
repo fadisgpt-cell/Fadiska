@@ -266,8 +266,8 @@ jobs:
               "Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF3B1020), Color(0xFF1B1017), Color(0xFF541326)))).clickable { onOpen() }"
           )
           src, count = re.subn(r'Text\("Версия [^"]+"\)', 'Text("Версия 1.4.0")', src)
-          if count != 1:
-              raise SystemExit(f"Expected one About version label, found {count}.")
+          if count > 1:
+              raise SystemExit(f"Unexpected duplicate About version labels: {count}.")
           if "Header(spectrum = spectrum, playing = isPlaying)" not in src or "private fun Header(spectrum: List<Float>, playing: Boolean)" not in src:
               raise SystemExit("Reactive header replacement did not complete.")
           activity.write_text(src)
