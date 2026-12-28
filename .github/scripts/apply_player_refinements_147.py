@@ -125,6 +125,10 @@ replacements = [
      'Text(title.ifBlank { "Без названия" }, modifier = Modifier.graphicsLayer { translationY = -18.dp.toPx() }, color = Color(0xFFF7F3F5), fontSize = 22.sp,'),
     ('Text(subtitle.ifBlank { "Неизвестный исполнитель" }, color = Color(0xFFF7F3F5),',
      'Text(subtitle.ifBlank { "Неизвестный исполнитель" }, modifier = Modifier.graphicsLayer { translationY = -18.dp.toPx() }, color = Color(0xFFF7F3F5),'),
+    ('                Spacer(Modifier.height(14.dp))',
+     '                Spacer(Modifier.height(14.dp).graphicsLayer { translationY = -18.dp.toPx() })'),
+    ('                Spacer(Modifier.height(7.dp))',
+     '                Spacer(Modifier.height(7.dp).graphicsLayer { translationY = -18.dp.toPx() })'),
     ('                Slider(\n                    value = animatedSeekPosition,',
      '                Slider(\n                    value = animatedSeekPosition,\n                    modifier = Modifier.graphicsLayer { translationY = -18.dp.toPx() },'),
     ('                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {\n                    Text(formatTime(sliderPosition.toLong())',
@@ -149,7 +153,7 @@ checks = {
     "equalizer frequency labels remain": 'bandLabels.getOrNull(index)' in src,
     "high contrast equalizer slider": 'inactiveTrackColor = Color(0x66FFFFFF)))' in src,
     "strong bass expansion": 'kotlin.math.sqrt(bassPulse) * 0.22f' in src,
-    "player controls shifted": src.count('translationY = -18.dp.toPx()') >= 7,
+    "player controls shifted": src.count('translationY = -18.dp.toPx()') >= 9,
     "text foregrounds normalized": src.count('color = Color(0xFFF7F3F5)') >= 30,
 }
 for label, ok in checks.items():
