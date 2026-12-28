@@ -581,6 +581,26 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.4.6 source validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.4.7 readability and layout refinements
+        run: |
+          python3 .github/scripts/apply_player_refinements_147.py
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("extracted/app/build.gradle.kts").read_text()
+          src = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          checks = {
+              "version": 'versionName = "1.4.7"' in gradle and "versionCode = 18" in gradle,
+              "home EQ tile removed": 'HomeMenuCard("Эквалайзер"' not in src,
+              "settings EQ retained": "private fun SettingsPage(" in src and "bands.forEachIndexed" in src,
+              "bass response strengthened": "kotlin.math.sqrt(bassPulse) * 0.22f" in src,
+              "player controls raised": src.count("translationY = -18.dp.toPx()") >= 7,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.4.7 source validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
