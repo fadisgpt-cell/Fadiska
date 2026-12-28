@@ -817,6 +817,31 @@ jobs:
               raise SystemExit("AcoustID integration validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.9.2 launcher icon
+        run: |
+          python3 .github/scripts/apply_launcher_icon_192.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          app = Path("extracted/app")
+          manifest = ET.parse(app / "src/main/AndroidManifest.xml").getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          application = manifest.find("application")
+          checks = {
+              "adaptive icon": (app / "src/main/res/mipmap-anydpi-v26/ic_launcher.xml").exists(),
+              "legacy icon": (app / "src/main/res/mipmap-anydpi/ic_launcher.xml").exists(),
+              "vector foreground": (app / "src/main/res/drawable/fadis_launcher_foreground.xml").exists(),
+              "manifest icon": application is not None and application.get(ns + "icon") == "@mipmap/ic_launcher",
+              "round icon": application is not None and application.get(ns + "roundIcon") == "@mipmap/ic_launcher",
+              "version": 'versionName = "1.9.2"' in (app / "build.gradle.kts").read_text()
+                         and "versionCode = 28" in (app / "build.gradle.kts").read_text(),
+          }
+          for k, v in checks.items():
+              print(f"{k}: {'OK' if v else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("Launcher icon validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
