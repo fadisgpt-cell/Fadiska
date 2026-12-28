@@ -155,6 +155,7 @@ tree=ET.parse(m);root=tree.getroot();ns="{http://schemas.android.com/apk/res/and
 if not any(x.tag=="uses-permission" and x.get(ns+"name")=="android.permission.INTERNET" for x in root):
  root.insert(0,ET.Element("uses-permission",{ns+"name":"android.permission.INTERNET"}))
 tree.write(m,encoding="utf-8",xml_declaration=True)
+s=s.replace('Text("Версия 1.4.0"', 'Text("Версия 1.9.1"')
 p.write_text(s);g.write_text(v)
 checks={"resolver":"musicbrainz.org/ws/2/recording/" in s,"embedded tags":"MediaMetadataRetriever.METADATA_KEY_TITLE" in s,
 "confidence":"score>=85" in s,"cache":'getSharedPreferences("auto_metadata"' in s,
