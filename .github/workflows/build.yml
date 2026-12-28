@@ -109,6 +109,39 @@ jobs:
           grep -q 'Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q '1.3.5' extracted/app/build.gradle.kts
 
+      - name: Ensure notification seek bar
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          activity = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt")
+          gradle = Path("extracted/app/build.gradle.kts")
+
+          src = activity.read_text()
+          old = ".setAlbumTitle(item.album)"
+          new = old + "\\n                                        .setDurationMs(item.duration)"
+          if ".setDurationMs(item.duration)" not in src:
+              if src.count(old) != 1:
+                  raise SystemExit("Expected exactly one local-track metadata builder; refusing unsafe edit.")
+              src = src.replace(old, new, 1)
+          if ".setDurationMs(item.duration)" not in src:
+              raise SystemExit("Track duration metadata was not added.")
+          activity.write_text(src)
+
+          g = gradle.read_text()
+          if 'versionName = "1.3.5"' in g and "versionCode = 10" in g:
+              g = g.replace("versionCode = 10", "versionCode = 11", 1)
+              g = g.replace('versionName = "1.3.5"', 'versionName = "1.3.6"', 1)
+          elif 'versionName = "1.3.6"' not in g:
+              raise SystemExit("Unexpected source version; refusing unsafe version bump.")
+          if 'versionName = "1.3.6"' not in g or "versionCode = 11" not in g:
+              raise SystemExit("Version 1.3.6 was not configured correctly.")
+          gradle.write_text(g)
+          print("Added track duration to Media3 metadata; set version 1.3.6.")
+          PY
+          grep -q 'setDurationMs(item.duration)' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'versionCode = 11' extracted/app/build.gradle.kts
+          grep -q 'versionName = "1.3.6"' extracted/app/build.gradle.kts
+
       - name: Ensure MP3 seek UI duration fallback
         run: |
           if grep -q 'fun resolvedDuration' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt; then
