@@ -170,11 +170,45 @@ def transform_text_calls(source):
         if end is None:
             raise SystemExit("Unbalanced Text() call while normalizing text colors.")
         call = source[start:end]
-        call = re.sub(
-            r'color\s*=\s*(Color\([^)]*\)|MaterialTheme\.colorScheme\.[A-Za-z]+|if\s*\([^)]*\)\s*[^,\n]+)',
-            'color = Color(0xFFF7F3F5)',
-            call
-        )
+        inner = call[5:-1]
+        args = []
+        chunk_start = 0
+        paren_depth = brace_depth = bracket_depth = 0
+        in_arg_string = False
+        arg_escaped = False
+        for k, ch in enumerate(inner):
+            if in_arg_string:
+                if arg_escaped:
+                    arg_escaped = False
+                elif ch == "\\":
+                    arg_escaped = True
+                elif ch == '"':
+                    in_arg_string = False
+                continue
+            if ch == '"':
+                in_arg_string = True
+            elif ch == "(":
+                paren_depth += 1
+            elif ch == ")":
+                paren_depth -= 1
+            elif ch == "{":
+                brace_depth += 1
+            elif ch == "}":
+                brace_depth -= 1
+            elif ch == "[":
+                bracket_depth += 1
+            elif ch == "]":
+                bracket_depth -= 1
+            elif ch == "," and paren_depth == 0 and brace_depth == 0 and bracket_depth == 0:
+                args.append(inner[chunk_start:k])
+                chunk_start = k + 1
+        args.append(inner[chunk_start:])
+        normalized = []
+        for arg in args:
+            if re.match(r"\s*color\s*=", arg):
+                arg = re.sub(r"^(\s*color\s*=).*$", r"\1 Color(0xFFF7F3F5)", arg, flags=re.S)
+            normalized.append(arg)
+        call = "Text(" + ",".join(normalized) + ")"
         out.append(call)
         pos = end
     return "".join(out)
