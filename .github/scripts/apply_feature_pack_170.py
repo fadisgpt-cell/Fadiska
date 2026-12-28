@@ -204,7 +204,7 @@ val importBackupLauncher = rememberLauncherForActivityResult(
                         val set = buildSet { for (i in 0 until value.length()) add(value.optString(i)) }
                         edit.putStringSet("favorites", set)
                     }
-                    key.matches(Regex("eq_band_\\d+")) && value is Number ->
+                    key.matches(Regex("eq_band_\\\\d+")) && value is Number ->
                         edit.putFloat(key, value.toFloat().coerceIn(-1f, 1f))
                 }
             }
@@ -213,7 +213,7 @@ val importBackupLauncher = rememberLauncherForActivityResult(
             if (metadata != null) {
                 val metadataEdit = context.getSharedPreferences("track_metadata", Context.MODE_PRIVATE).edit()
                 metadata.keys().forEach { key ->
-                    if (key.matches(Regex("\\d+_(title|artist|album|year)"))) {
+                    if (key.matches(Regex("\\\\d+_(title|artist|album|year)"))) {
                         val value = metadata.optString(key, "")
                         if (value.length <= 512) metadataEdit.putString(key, value)
                     }
