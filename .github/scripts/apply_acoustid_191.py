@@ -105,9 +105,11 @@ if 'include(":fpcalc")' not in cfg:
     cfg += '\ninclude(":fpcalc")\nproject(":fpcalc").projectDir = file("../fpcalc-upstream/fpcalc")\n'
 module_gradle=upstream/"fpcalc/build.gradle.kts"
 mg=module_gradle.read_text()
-mg=mg.replace("import com.vanniktech.maven.publish.AndroidSingleVariantLibrary\\n","")
+mg="\n".join(line for line in mg.splitlines() if not line.startswith("import com.vanniktech.maven.publish"))
 mg=mg.replace('    id("com.vanniktech.maven.publish") version "0.28.0"\n',"")
 mg=re.sub(r"\nmavenPublishing \{.*?\n\}\n(?=\ndependencies)", "\n", mg, flags=re.S)
+if "com.vanniktech.maven.publish" in mg or "mavenPublishing {" in mg:
+    raise SystemExit("Unneeded Maven publishing references remain in local fpcalc module.")
 module_gradle.write_text(mg)
 if 'id("com.android.library")' not in root_g:
     match=re.search(r'id\("com.android.application"\)\s+version\s+"([^"]+)"\s+apply false',root_g)
