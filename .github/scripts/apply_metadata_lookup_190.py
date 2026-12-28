@@ -42,7 +42,7 @@ private suspend fun resolveTrackMetadata(context: Context, track: Track): Track?
     if(title.isBlank()) return@withContext null
     val termTitle=title.replace("\""," ").replace("\\"," ")
     val termArtist=artist.replace("\""," ").replace("\\"," ")
-    val q=if(artist.isNotBlank()) "recording:\\"$termTitle\\" AND artist:\\"$termArtist\\"" else "recording:\\"$termTitle\\""
+    val q=if(artist.isNotBlank()) "recording:\"$termTitle\" AND artist:\"$termArtist\"" else "recording:\"$termTitle\""
     var result:Track?=null; var c:HttpURLConnection?=null
     try {
         val url="https://musicbrainz.org/ws/2/recording/?query="+URLEncoder.encode(q,"UTF-8")+"&fmt=json&limit=5"
