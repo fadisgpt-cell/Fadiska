@@ -44,8 +44,8 @@ if old_root not in src:
 src = src.replace(old_root, new_root, 1)
 
 import re
-close_pattern = r"(?m)^ {8}\\}[ \\t]*\\n {4}\\}[ \\t]*\\n[ \\t]*\\n    if \\(playerOpen\\) \\{"
-close_replacement = "        }\\n        }\\n    }\\n\\n    if (playerOpen) {"
+close_pattern = r"(?m)^ {8}\}[ \t]*\n {4}\}[ \t]*\n[ \t]*\n    if \(playerOpen\) \{"
+close_replacement = "        }\n        }\n    }\n\n    if (playerOpen) {"
 src, close_count = re.subn(close_pattern, close_replacement, src, count=1)
 if close_count != 1:
     raise SystemExit("Не удалось безопасно закрыть корневой контейнер; проверяю исходную структуру.")
