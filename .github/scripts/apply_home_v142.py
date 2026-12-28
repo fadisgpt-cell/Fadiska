@@ -223,8 +223,8 @@ src = src[:start] + home + src[end:]
 
 # Pin compact transport controls to the bottom of the Home page.
 # The Now Playing card remains the sole entry point to the full player.
-home_start = src.index("@Composable\\nprivate fun HomeDashboard(")
-home_end = src.index("\\n\\n@Composable\\nprivate fun HomeMenuCard(", home_start)
+home_start = src.index("@Composable\nprivate fun HomeDashboard(")
+home_end = src.index("\n\n@Composable\nprivate fun HomeMenuCard(", home_start)
 home_src = src[home_start:home_end]
 
 old_column = """    Column(
@@ -252,11 +252,10 @@ controls_end_marker = """                }
 controls_end = home_src.find(controls_end_marker, controls_start)
 if controls_end < 0:
     raise SystemExit("Не удалось определить конец прежнего блока управления.")
-home_src = home_src[:controls_start] + home_src[controls_end + len("                }\\n"):]
+home_src = home_src[:controls_start] + home_src[controls_end + len("                }\n"):]
 
 # Close the scrollable content and add the persistent bottom transport strip.
 footer = """
-        }
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
             shape = RoundedCornerShape(20.dp),
@@ -308,7 +307,7 @@ footer = """
 # At this point the function ends with the scroll-column close followed by function close.
 if not home_src.rstrip().endswith("}"):
     raise SystemExit("Структура HomeDashboard неожиданная.")
-last = home_src.rfind("\\n}")
+last = home_src.rfind("\n}")
 if last < 0:
     raise SystemExit("Не найден конец HomeDashboard.")
 home_src = home_src[:last] + footer + home_src[last+2:]
