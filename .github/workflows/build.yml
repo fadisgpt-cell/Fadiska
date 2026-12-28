@@ -539,8 +539,8 @@ jobs:
           grep -q 'private fun HomeDashboard' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'onPrevious = ' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'player.seekToNextMediaItem()' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -q 'versionName = "1.4.2"' extracted/app/build.gradle.kts
-          grep -q 'versionCode = 13' extracted/app/build.gradle.kts
+          grep -q 'versionName = "1.4.3"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 14' extracted/app/build.gradle.kts
 
       - name: Print generated Kotlin around compile error
         run: |
