@@ -40,7 +40,7 @@ jobs:
             patch --batch --forward -d extracted -p1 < visualizer-enhancement.patch
           fi
           grep -q 'smoothSpectrum' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -Eq 'versionName = "1.3.[1234]"' extracted/app/build.gradle.kts
+          grep -Eq 'versionName = "1.3.[12345]"' extracted/app/build.gradle.kts
 
       - name: Ensure MP3 seeking enhancement
         run: |
@@ -50,7 +50,18 @@ jobs:
             patch --batch --forward -d extracted -p1 < mp3-seek.patch
           fi
           grep -q 'FLAG_ENABLE_CONSTANT_BITRATE_SEEKING' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
-          grep -Eq 'versionName = "1.3.[234]"' extracted/app/build.gradle.kts
+          grep -Eq 'versionName = "1.3.[2345]"' extracted/app/build.gradle.kts
+
+      - name: Ensure ADTS AAC seeking
+        run: |
+          if grep -q 'AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt; then
+            echo "ADTS AAC seek flags are already present."
+          else
+            patch --batch --forward -d extracted -p1 < adts-aac-seek.patch
+          fi
+          grep -q 'AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
+          grep -q 'canSeek = player.isCurrentMediaItemSeekable' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q '1.3.5' extracted/app/build.gradle.kts
 
       - name: Ensure MP3 seek UI duration fallback
         run: |
@@ -60,7 +71,7 @@ jobs:
             patch --batch --forward -d extracted -p1 < mp3-seek-ui.patch
           fi
           grep -q 'fun resolvedDuration' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -Eq 'versionName = "1.3.[34]"' extracted/app/build.gradle.kts
+          grep -Eq 'versionName = "1.3.[345]"' extracted/app/build.gradle.kts
 
       - name: Verify MP3 seek baseline
         run: |
@@ -68,7 +79,7 @@ jobs:
           grep -n 'versionName' extracted/app/build.gradle.kts
           grep -n 'Mp3Extractor' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt || true
           grep -n 'seekTo' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -q '1.3.4' extracted/app/build.gradle.kts
+          grep -q '1.3.5' extracted/app/build.gradle.kts
           grep -q 'seekTo' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
 
       - name: Package source diagnostics
