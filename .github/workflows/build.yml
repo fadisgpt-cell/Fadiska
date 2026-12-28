@@ -42,6 +42,16 @@ jobs:
           grep -q 'smoothSpectrum' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'versionName = "1.3.1"' extracted/app/build.gradle.kts
 
+      - name: Ensure MP3 seeking enhancement
+        run: |
+          if grep -q 'FLAG_ENABLE_INDEX_SEEKING' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt; then
+            echo "MP3 seeking enhancement is already part of the source archive."
+          else
+            patch --batch --forward -d extracted -p1 < mp3-seek.patch
+          fi
+          grep -q 'FLAG_ENABLE_CONSTANT_BITRATE_SEEKING' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
+          grep -q 'versionName = "1.3.2"' extracted/app/build.gradle.kts
+
       - name: Build debug APK
         working-directory: extracted
         run: gradle --no-daemon assembleDebug
@@ -56,7 +66,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Source archive is already up to date."
           else
-            git commit -m "Embed FADIS MUSIC 1.3.1 visualizer in source archive"
+            git commit -m "Embed FADIS MUSIC 1.3.2 MP3 seek fix in source archive"
             git push
           fi
 
