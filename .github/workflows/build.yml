@@ -299,12 +299,12 @@ jobs:
           gradle = Path("extracted/app/build.gradle.kts")
           src = activity.read_text()
 
-          old_page = 'var page by remember { mutableStateOf("Все треки") }'
-          if old_page not in src:
+          page_pattern = r'var page by remember\s*\{\s*mutableStateOf\("Все треки"\)\s*\}'
+          src, page_count = re.subn(page_pattern, 'var page by remember { mutableStateOf("Главная") }', src, count=1)
+          if page_count != 1:
               raise SystemExit("Не найдено ожидаемое начальное состояние страницы.")
-          src = src.replace(old_page, 'var page by remember { mutableStateOf("Главная") }', 1)
 
-          branch = '            when (page) {  \n                "Все треки" -> TrackLibrary('
+          branch_pattern = r'(?m)^(\s*)when \(page\) \{\s*\n(\s*)"Все треки" -> TrackLibrary\('
           dashboard_branch = '''            when (page) {
                 "Главная" -> HomeDashboard(
                     title = currentTrack?.title ?: currentStation?.name.orEmpty(),
@@ -322,9 +322,26 @@ jobs:
                     onOpenPlayer = { if (currentTrack != null || currentStation != null) playerOpen = true }
                 )
                 "Все треки" -> TrackLibrary('''
-          if branch not in src:
+          match = re.search(branch_pattern, src)
+          if not match:
               raise SystemExit("Не найден блок маршрутизации страниц; остановка без изменения.")
-          src = src.replace(branch, dashboard_branch, 1)
+          indent, case_indent = match.group(1), match.group(2)
+          dashboard_branch = (
+              indent + 'when (page) {\\n' +
+              case_indent + '"Главная" -> HomeDashboard(\\n' +
+              case_indent + '    title = currentTrack?.title ?: currentStation?.name.orEmpty(),\\n' +
+              case_indent + '    artist = currentTrack?.artist ?: if (currentStation != null) "Интернет-радио" else "Выбери трек из своей библиотеки",\\n' +
+              case_indent + '    playing = isPlaying,\\n' +
+              case_indent + '    hasTrack = currentTrack != null || currentStation != null,\\n' +
+              case_indent + '    onPlay = { if (player.isPlaying) player.pause() else if (currentTrack != null || currentStation != null) player.play() else page = "Все треки" },\\n' +
+              case_indent + '    onOpenTracks = { page = "Все треки" },\\n' +
+              case_indent + '    onOpenRadio = { page = "Радиостанции" },\\n' +
+              case_indent + '    onOpenSettings = { page = "Настройки" },\\n' +
+              case_indent + '    onOpenPlayer = { if (currentTrack != null || currentStation != null) playerOpen = true }\\n' +
+              case_indent + '),\\n' +
+              case_indent + '"Все треки" -> TrackLibrary('
+          )
+          src = src[:match.start()] + dashboard_branch + src[match.end():]
 
           old_nav = 'listOf("Все треки", "Радиостанции", "Настройки", "О приложении")'
           new_nav = 'listOf("Главная", "Все треки", "Радиостанции", "Настройки")'
