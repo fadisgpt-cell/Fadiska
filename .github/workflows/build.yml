@@ -29,6 +29,9 @@ jobs:
           unzip -o FADIS_MUSIC_GitHub_Project.zip -d extracted
           test -f extracted/settings.gradle.kts
 
+      - name: Apply visualizer enhancement
+        run: patch --batch --forward -d extracted -p1 < visualizer-enhancement.patch
+
       - name: Build debug APK
         working-directory: extracted
         run: gradle --no-daemon assembleDebug
