@@ -95,6 +95,7 @@ new='''    val prefs = context.getSharedPreferences("track_metadata", Context.MO
         album = prefs.getString("@{t.id}_album", null) ?: auto.getString("@{t.id}_album", null) ?: t.album,
         year = prefs.getString("@{t.id}_year", null) ?: auto.getString("@{t.id}_year", null) ?: t.year
     ) }'''
+old=old.replace('@{', chr(36)+'{')
 if old in s:s=s.replace(old,new,1)
 elif 'getSharedPreferences("auto_metadata"' not in s: raise SystemExit("Track cache overlay anchor missing")
 anchor="val latestCurrentTrack by rememberUpdatedState(currentTrack)"
@@ -129,10 +130,12 @@ new2='''                currentTrack = selectedTrack
                         } finally { metadataInFlight.remove(t.id) }
                     }
                 }'''
+old2=old2.replace('@{', chr(36)+'{')
 if old2 in s:s=s.replace(old2,new2,1)
 elif "metadataInFlight.add(selectedTrack.id)" not in s: raise SystemExit("Transition anchor missing")
 manual='''                    context.getSharedPreferences("track_metadata", Context.MODE_PRIVATE).edit()
                         .putString("@{track.id}_title", editTitle)'''
+manual=manual.replace('@{', chr(36)+'{')
 if manual in s:s=s.replace(manual,'''                    context.getSharedPreferences("auto_metadata", Context.MODE_PRIVATE).edit().remove("@{track.id}_checked").apply()
                     context.getSharedPreferences("track_metadata", Context.MODE_PRIVATE).edit()
                         .putString("@{track.id}_title", editTitle)''',1)
