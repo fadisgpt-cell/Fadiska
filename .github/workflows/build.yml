@@ -840,7 +840,7 @@ jobs:
 
       - name: Install NDK and CMake for Chromaprint
         run: |
-          sdkmanager "ndk;26.1.10909125" "cmake;3.22.1"
+          sdkmanager "platforms;android-34" "platforms;android-35" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - name: Build debug APK
         working-directory: extracted
