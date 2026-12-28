@@ -5,6 +5,7 @@ root = Path("extracted/app/src/main/java/ru/fadis/music")
 activity = root / "MainActivity.kt"
 gradle = Path("extracted/app/build.gradle.kts")
 src = activity.read_text()
+src = "\n".join(line.rstrip() for line in src.splitlines()) + "\n"
 g = gradle.read_text()
 
 def require(old, label):
