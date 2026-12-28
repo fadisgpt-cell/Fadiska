@@ -593,7 +593,7 @@ jobs:
               "home EQ tile removed": 'HomeMenuCard("Эквалайзер"' not in src,
               "settings EQ retained": "private fun SettingsPage(" in src and "bands.forEachIndexed" in src,
               "bass response strengthened": "kotlin.math.sqrt(bassPulse) * 0.22f" in src,
-              "player controls raised": src.count("translationY = -18.dp.toPx()") >= 7,
+              "player controls raised": src.count("translationY = -18.dp.toPx()") >= 9,
           }
           for name, ok in checks.items():
               print(f"{name}: {'OK' if ok else 'MISSING'}")
