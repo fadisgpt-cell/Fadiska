@@ -118,7 +118,7 @@ jobs:
 
           src = activity.read_text()
           old = ".setAlbumTitle(item.album)"
-          new = old + "\\n                                        .setDurationMs(item.duration)"
+          new = old + "\n                                        .setDurationMs(item.duration)"
           if ".setDurationMs(item.duration)" not in src:
               if src.count(old) != 1:
                   raise SystemExit("Expected exactly one local-track metadata builder; refusing unsafe edit.")
