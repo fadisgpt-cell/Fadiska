@@ -118,7 +118,7 @@ def transform_text_calls(source):
         in_str = False
         esc = False
         end = None
-        for j in range(start + 4, len(source)):
+        for j in range(start + 5, len(source)):
             ch = source[j]
             if in_str:
                 if esc:
