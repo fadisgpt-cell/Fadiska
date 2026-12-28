@@ -10,10 +10,10 @@ src = activity.read_text()
 if "import android.media.AudioManager" not in src:
     src = src.replace("import android.media.audiofx.Equalizer", "import android.media.AudioManager\nimport android.media.audiofx.Equalizer", 1)
 
-anchor = "val context = androidx.compose.ui.platform.LocalContext.current\n"
-if anchor not in src:
-    raise SystemExit("Context declaration not found.")
-src = src.replace(anchor, anchor + 'val playerPrefs = remember(context) { context.getSharedPreferences("player_state", Context.MODE_PRIVATE) }\n', 1)
+content_anchor = 'private fun FadisMusicContent(player: Player) {\nval context = androidx.compose.ui.platform.LocalContext.current\n'
+if content_anchor not in src:
+    raise SystemExit("FadisMusicContent context declaration not found.")
+src = src.replace(content_anchor, content_anchor + 'val playerPrefs = remember(context) { context.getSharedPreferences("player_state", Context.MODE_PRIVATE) }\n', 1)
 
 replacements = {
     "var shuffle by remember { mutableStateOf(false) }": 'var shuffle by remember(playerPrefs) { mutableStateOf(playerPrefs.getBoolean("shuffle", false)) }',
