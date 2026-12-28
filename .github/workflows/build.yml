@@ -289,6 +289,224 @@ jobs:
           grep -q 'versionCode = 11' extracted/app/build.gradle.kts
           grep -q 'versionName = "1.4.0"' extracted/app/build.gradle.kts
 
+      - name: Apply readable home dashboard
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          activity = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt")
+          gradle = Path("extracted/app/build.gradle.kts")
+          src = activity.read_text()
+
+          old_page = 'var page by remember { mutableStateOf("Все треки") }'
+          if old_page not in src:
+              raise SystemExit("Не найдено ожидаемое начальное состояние страницы.")
+          src = src.replace(old_page, 'var page by remember { mutableStateOf("Главная") }', 1)
+
+          branch = '            when (page) {  \n                "Все треки" -> TrackLibrary('
+          dashboard_branch = '''            when (page) {
+                "Главная" -> HomeDashboard(
+                    title = currentTrack?.title ?: currentStation?.name.orEmpty(),
+                    artist = currentTrack?.artist ?: if (currentStation != null) "Интернет-радио" else "Выбери трек из своей библиотеки",
+                    playing = isPlaying,
+                    hasTrack = currentTrack != null || currentStation != null,
+                    onPlay = {
+                        if (player.isPlaying) player.pause()
+                        else if (currentTrack != null || currentStation != null) player.play()
+                        else page = "Все треки"
+                    },
+                    onOpenTracks = { page = "Все треки" },
+                    onOpenRadio = { page = "Радиостанции" },
+                    onOpenSettings = { page = "Настройки" },
+                    onOpenPlayer = { if (currentTrack != null || currentStation != null) playerOpen = true }
+                )
+                "Все треки" -> TrackLibrary('''
+          if branch not in src:
+              raise SystemExit("Не найден блок маршрутизации страниц; остановка без изменения.")
+          src = src.replace(branch, dashboard_branch, 1)
+
+          old_nav = 'listOf("Все треки", "Радиостанции", "Настройки", "О приложении")'
+          new_nav = 'listOf("Главная", "Все треки", "Радиостанции", "Настройки")'
+          if old_nav not in src:
+              raise SystemExit("Не найден ожидаемый список нижней навигации.")
+          src = src.replace(old_nav, new_nav, 1)
+          old_icon = '''                val icon = when (item) {
+                    "Все треки" -> Icons.Default.LibraryMusic
+                    "Радиостанции" -> Icons.Default.Radio
+                    "Настройки" -> Icons.Default.Tune
+                    else -> Icons.Default.Info
+                }'''
+          new_icon = '''                val icon = when (item) {
+                    "Главная" -> Icons.Default.Home
+                    "Все треки" -> Icons.Default.LibraryMusic
+                    "Радиостанции" -> Icons.Default.Radio
+                    else -> Icons.Default.Tune
+                }'''
+          if old_icon not in src:
+              raise SystemExit("Не найден блок иконок навигации.")
+          src = src.replace(old_icon, new_icon, 1)
+          src = src.replace('label = { Text(item, fontSize = 10.sp) }',
+                            'label = { Text(item, fontSize = 11.sp, fontWeight = if (page == item) FontWeight.Bold else FontWeight.Medium) }', 1)
+
+          home = r'''@Composable
+          private fun HomeDashboard(
+              title: String,
+              artist: String,
+              playing: Boolean,
+              hasTrack: Boolean,
+              onPlay: () -> Unit,
+              onOpenTracks: () -> Unit,
+              onOpenRadio: () -> Unit,
+              onOpenSettings: () -> Unit,
+              onOpenPlayer: () -> Unit
+          ) {
+              val brightWhite = Color(0xFFFFF7FA)
+              val muted = Color(0xFFD8C5CC)
+              Column(
+                  Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                      .padding(horizontal = 16.dp, vertical = 10.dp),
+                  verticalArrangement = Arrangement.spacedBy(13.dp)
+              ) {
+                  Surface(
+                      modifier = Modifier.fillMaxWidth().clickable { onOpenPlayer() },
+                      shape = RoundedCornerShape(24.dp),
+                      color = Color(0xFF211019),
+                      border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x99FF456C))
+                  ) {
+                      Row(
+                          Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF431326), Color(0xFF1B1017), Color(0xFF30101D))))
+                              .padding(15.dp),
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
+                          Surface(
+                              modifier = Modifier.size(92.dp),
+                              shape = RoundedCornerShape(18.dp),
+                              color = Color(0xFF170B11),
+                              border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF5478))
+                          ) {
+                              Box(contentAlignment = Alignment.Center) {
+                                  Icon(Icons.Default.Album, null, tint = Color(0xFFFF6B8C), modifier = Modifier.size(52.dp))
+                              }
+                          }
+                          Spacer(Modifier.width(14.dp))
+                          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                              Text("СЕЙЧАС ИГРАЕТ", color = Color(0xFFFF9DB2), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                              Text(
+                                  if (title.isBlank()) "Музыка ещё не выбрана" else title,
+                                  color = brightWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                                  maxLines = 2, lineHeight = 22.sp
+                              )
+                              Text(artist, color = muted, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp)
+                          }
+                      }
+                  }
+                  Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                      Surface(
+                          modifier = Modifier.weight(1f).height(54.dp).clickable { onPlay() },
+                          shape = RoundedCornerShape(18.dp), color = Color(0xFFE92855),
+                          border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF9EB4))
+                      ) {
+                          Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                              Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(27.dp))
+                              Spacer(Modifier.width(7.dp))
+                              Text(if (playing) "Пауза" else if (hasTrack) "Продолжить" else "Выбрать музыку", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                          }
+                      }
+                      Surface(
+                          modifier = Modifier.size(54.dp).clickable { onOpenPlayer() },
+                          shape = RoundedCornerShape(18.dp), color = Color(0xFF351522),
+                          border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x88FF7893))
+                      ) {
+                          Box(contentAlignment = Alignment.Center) {
+                              Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFFFB6C7), modifier = Modifier.size(27.dp))
+                          }
+                      }
+                  }
+                  Text("ТВОЯ МУЗЫКА", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                  Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                      HomeMenuCard("Все треки", "Музыка на телефоне", Icons.Default.LibraryMusic, Modifier.weight(1f), onOpenTracks)
+                      HomeMenuCard("Радиостанции", "Слушай онлайн", Icons.Default.Radio, Modifier.weight(1f), onOpenRadio)
+                  }
+                  Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                      HomeMenuCard("Эквалайзер", "Настрой звучание", Icons.Default.Tune, Modifier.weight(1f), onOpenSettings)
+                      HomeMenuCard("Настройки", "Параметры плеера", Icons.Default.Settings, Modifier.weight(1f), onOpenSettings)
+                  }
+                  Surface(
+                      modifier = Modifier.fillMaxWidth().clickable { onOpenTracks() },
+                      shape = RoundedCornerShape(16.dp), color = Color(0xFF25131C),
+                      border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x66FF6C8C))
+                  ) {
+                      Row(Modifier.padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                          Icon(Icons.Default.Send, null, tint = Color(0xFFFF7896), modifier = Modifier.size(23.dp))
+                          Spacer(Modifier.width(10.dp))
+                          Column(Modifier.weight(1f)) {
+                              Text("Наш Telegram", color = brightWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                              Text("Будь в курсе новостей FADIS MUSIC", color = muted, fontSize = 12.sp)
+                          }
+                          Icon(Icons.Default.ChevronRight, null, tint = Color(0xFFFFA6BA))
+                      }
+                  }
+                  Text("FADIS MUSIC  •  ТВОЙ РИТМ", color = Color(0xFFBFAAB2), fontSize = 10.sp, letterSpacing = 1.1.sp,
+                      modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp))
+              }
+          }
+
+          @Composable
+          private fun HomeMenuCard(
+              title: String,
+              subtitle: String,
+              icon: androidx.compose.ui.graphics.vector.ImageVector,
+              modifier: Modifier = Modifier,
+              onClick: () -> Unit
+          ) {
+              Surface(
+                  modifier = modifier.height(112.dp).clickable { onClick() },
+                  shape = RoundedCornerShape(20.dp),
+                  color = Color(0xFF21131B),
+                  border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x77FF587B))
+              ) {
+                  Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                      Icon(icon, null, tint = Color(0xFFFF5478), modifier = Modifier.size(27.dp))
+                      Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                          Text(title, color = Color(0xFFFFF7FA), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                          Text(subtitle, color = Color(0xFFD8C5CC), fontSize = 11.sp, maxLines = 1)
+                      }
+                  }
+              }
+          }
+
+          '''
+          marker = '@Composable\nprivate fun TrackLibrary('
+          if marker not in src:
+              raise SystemExit("Не найдено место для главного экрана.")
+          src = src.replace(marker, home + marker, 1)
+
+          src = src.replace('Text("Все треки", fontSize = 21.sp, fontWeight = FontWeight.Bold)',
+                            'Text("Все треки", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFF7FA))', 1)
+          src = src.replace('Text("В библиотеке: ${tracks.size}", color = Color.Gray, fontSize = 12.sp)',
+                            'Text("В библиотеке: ${tracks.size}", color = Color(0xFFD8C5CC), fontSize = 13.sp)', 1)
+          src = src.replace('Text(track.title, fontWeight = FontWeight.SemiBold, maxLines = 1)',
+                            'Text(track.title, color = Color(0xFFFFF7FA), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 18.sp)', 1)
+          src = src.replace('Text(track.artist, color = Color.Gray, fontSize = 12.sp, maxLines = 1)',
+                            'Text(track.artist, color = Color(0xFFD8C5CC), fontSize = 13.sp, maxLines = 1)', 1)
+
+          g = gradle.read_text()
+          if 'versionName = "1.4.0"' not in g or "versionCode = 11" not in g:
+              raise SystemExit("Не подтверждена исходная версия 1.4.0; отказ от автоматического повышения.")
+          g = g.replace("versionCode = 11", "versionCode = 12", 1)
+          g = g.replace('versionName = "1.4.0"', 'versionName = "1.4.1"', 1)
+          if 'versionName = "1.4.1"' not in g or "versionCode = 12" not in g:
+              raise SystemExit("Не удалось установить версию 1.4.1.")
+          activity.write_text(src)
+          gradle.write_text(g)
+          print("Dashboard and improved text contrast applied; version 1.4.1.")
+          PY
+          grep -q 'private fun HomeDashboard' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'mutableStateOf("Главная")' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'versionName = "1.4.1"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 12' extracted/app/build.gradle.kts
+
       - name: Package source diagnostics
         run: |
           mkdir -p diagnostics
