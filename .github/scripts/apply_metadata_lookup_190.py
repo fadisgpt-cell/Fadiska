@@ -16,7 +16,7 @@ helper=r'''
 
 private suspend fun resolveTrackMetadata(context: Context, track: Track): Track? = withContext(Dispatchers.IO) {
     fun valid(x:String?)=x.orEmpty().trim().let{it.isNotBlank() && !it.equals("<unknown>",true) &&
-        !it.equals("unknown",true) && !it.contains("неизвест",true) && !it.equals("без названия",true)}
+        !it.equals("unknown",true) && !it.contains("неизвест",true) && !it.contains("unknown artist",true) && !it.equals("various artists",true) && !it.equals("без названия",true)}
     fun clean(x:String?)=x.orEmpty().replace(Regex("\\.[^.]+$"),"").replace('_',' ').trim()
     fun split(x:String):Pair<String,String>? {
         for(sep in listOf(" - "," — "," – "," | ")) { val i=x.indexOf(sep)
@@ -49,7 +49,7 @@ private suspend fun resolveTrackMetadata(context: Context, track: Track): Track?
         c=URL(url).openConnection() as HttpURLConnection
         c.requestMethod="GET";c.connectTimeout=7000;c.readTimeout=7000
         c.setRequestProperty("Accept","application/json")
-        c.setRequestProperty("User-Agent","FADIS-MUSIC/1.9.0 (Android metadata lookup)")
+        c.setRequestProperty("User-Agent","FADIS-MUSIC/1.9.1 (Android metadata lookup)")
         if(c.responseCode==200){
             val arr=JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use{it.readText()}).optJSONArray("recordings") ?: JSONArray()
             var best=0
@@ -125,13 +125,15 @@ new2='''                currentTrack = selectedTrack
                             }
                             delay(waitMs)
                             val fixed = resolveTrackMetadata(context, t)
-                            if (fixed != null && (fixed.title != t.title || fixed.artist != t.artist || fixed.album != t.album || fixed.year != t.year)) {
+                            if (fixed != null) {
                                 metadataPrefs.edit().putString("@{t.id}_title",fixed.title).putString("@{t.id}_artist",fixed.artist)
                                     .putString("@{t.id}_album",fixed.album).putString("@{t.id}_year",fixed.year)
                                     .putBoolean("@{t.id}_checked",true).apply()
-                                tracks = tracks.map { if(it.id==t.id) fixed else it }
-                                if(currentTrack?.id==t.id) currentTrack=fixed
-                                message="Метаданные уточнены: @{fixed.artist} — @{fixed.title}"
+                                if (fixed.title != t.title || fixed.artist != t.artist || fixed.album != t.album || fixed.year != t.year) {
+                                    tracks = tracks.map { if(it.id==t.id) fixed else it }
+                                    if(currentTrack?.id==t.id) currentTrack=fixed
+                                    message="Метаданные уточнены: @{fixed.artist} — @{fixed.title}"
+                                }
                             } else { /* no confident match; retry on a later play */ }
                         } finally { metadataInFlight.remove(t.id) }
                     }
@@ -146,7 +148,7 @@ if manual in s:s=s.replace(manual,'''                    context.getSharedPrefer
                     context.getSharedPreferences("track_metadata", Context.MODE_PRIVATE).edit()
                         .putString("@{track.id}_title", editTitle)''',1)
 s=s.replace("@{",chr(36)+"{")
-v=v.replace("versionCode = 25","versionCode = 26",1).replace('versionName = "1.8.0"','versionName = "1.9.0"',1)
+v=v.replace("versionCode = 25","versionCode = 27",1).replace('versionName = "1.8.0"','versionName = "1.9.1"',1)
 if 'versionName = "1.9.0"' not in v or "versionCode = 26" not in v:raise SystemExit("Version update failed")
 ET.register_namespace("android","http://schemas.android.com/apk/res/android")
 tree=ET.parse(m);root=tree.getroot();ns="{http://schemas.android.com/apk/res/android}"
