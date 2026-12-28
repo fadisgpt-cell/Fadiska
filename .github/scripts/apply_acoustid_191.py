@@ -311,17 +311,21 @@ if "if (identifyTrack != null) {" not in s:
 
 p.write_text(s); g.write_text(gradle); settings.write_text(cfg); root_gradle.write_text(root_g)
 checks={
- local fpcalc dependency":'implementation(project(":fpcalc"))' in gradle,
- local fpcalc module":"project(":fpcalc").projectDir" in cfg,
- "Chromaprint native call":"Fpcalc.calc(FpcalcParams(targetFd=it.fd,gMaxDuration=120))" in s,
- "AcoustID request":"https://api.acoustid.org/v2/lookup" in s and 'requestMethod="POST"' in s,
- "application key header":'Acoustid-App-Key' in s,
- "user key header":'Acoustid-User-Key' in s,
- "user key setting":'Личный ключ AcoustID' in s,
- "manual recognition action":'Распознать по звучанию' in s,
- "candidate confirmation":'Text("Подтвердить"' in s,
- "persist confirmed tags":'putString(original.id.toString()+"_title",updated.title)' in s,
- "version":'versionName = "1.9.1"' in gradle and "versionCode = 27" in gradle
+ "local fpcalc dependency": 'implementation(project(":fpcalc"))' in gradle,
+ "local fpcalc module": 'project(":fpcalc").projectDir' in cfg,
+ "native heap overflow fixed": "malloc((char_size + 1)" in header,
+ "native result deallocation fixed": "delete result;" in header,
+ "JNI string released": "ReleaseStringUTFChars" in header,
+ "JNI params freed": "delete params_;" in cpp,
+ "Chromaprint native call": "Fpcalc.calc(FpcalcParams(targetFd=it.fd,gMaxDuration=120))" in s,
+ "AcoustID request": "https://api.acoustid.org/v2/lookup" in s and 'requestMethod="POST"' in s,
+ "application key header": 'Acoustid-App-Key' in s,
+ "user key header": 'Acoustid-User-Key' in s,
+ "user key setting": 'Личный ключ AcoustID' in s,
+ "manual recognition action": 'Распознать по звучанию' in s,
+ "candidate confirmation": 'Text("Подтвердить"' in s,
+ "persist confirmed tags": 'putString(original.id.toString()+"_title",updated.title)' in s,
+ "version": 'versionName = "1.9.1"' in gradle and "versionCode = 27" in gradle
 }
 for k,v in checks.items(): print(k+": "+("OK" if v else "MISSING"))
 if not all(checks.values()): raise SystemExit("AcoustID patch validation failed")
