@@ -19,6 +19,19 @@ jni_header=upstream/"fpcalc/src/main/cpp/fpcalc_jni.h"
 jni_cpp=upstream/"fpcalc/src/main/cpp/fpcalc_jni.cpp"
 header=jni_header.read_text()
 cpp=jni_cpp.read_text()
+
+reader_header=upstream/"fpcalc/src/main/cpp/fpcalc_reader.h"
+reader_cpp=upstream/"fpcalc/src/main/cpp/fpcalc_reader.cpp"
+rh=reader_header.read_text()
+rc=reader_cpp.read_text()
+if "#include <functional>" not in rh:
+    rh=rh.replace("#define FPCALC_FPCALC_READER_H","#define FPCALC_FPCALC_READER_H\n\n#include <functional>\n#include <memory>\n#include <string>\n#include <cstdint>\n#include <cstddef>",1)
+rc=rc.replace('LOGI("file length %d", length);','LOGI("file length %zd", length);')
+rc=rc.replace('SetError("Error when set data source fd. return %d.", ret);','SetError("Error when set data source fd. return %zd.", ret);')
+rc=rc.replace('info, bit_rate, channel_count, sample_rate, duration_ms);','info, bit_rate, channel_count, sample_rate, (long long) duration_ms);')
+rc=rc.replace('SetError("Error when flush codec. return %d.", ret);','SetError("Error when flush codec. return %zd.", ret);')
+rc=rc.replace('SetError("Error when seek to. return %d.", ret);','SetError("Error when seek to. return %zd.", ret);')
+
 if "#include <cstdarg>" not in header:
     header=header.replace("#include <cstdlib>","#include <cstdlib>\n#include <cstdarg>\n#include <cstdio>",1)
 header=re.sub(r"    bool printFingerprint\(char \*str, bool is_raw\) \{.*?\n    \}", """    bool printFingerprint(char *str, bool is_raw) {
@@ -89,6 +102,8 @@ if "char_size + 1" not in header or "vsnprintf(nullptr, 0" not in header or "del
     raise SystemExit("Native safety patch incomplete.")
 jni_header.write_text(header)
 jni_cpp.write_text(cpp)
+reader_header.write_text(rh)
+reader_cpp.write_text(rc)
 # Preserve the upstream LGPL notice alongside the app sources.
 assets=root/"app/src/main/assets/licenses"
 assets.mkdir(parents=True,exist_ok=True)
@@ -345,6 +360,7 @@ checks={
  'native result deallocation fixed': "delete result;" in header,
  'JNI string released': "ReleaseStringUTFChars" in header,
  'JNI params freed': "delete params_;" in cpp,
+ 'std::function include added': '#include <functional>' in rh,
  'Chromaprint native call': "Fpcalc.calc(FpcalcParams(targetFd=fd.fd,gMaxDuration=120))" in s,
  'AcoustID request': "https://api.acoustid.org/v2/lookup" in s and 'requestMethod="POST"' in s,
  'application key header': 'Acoustid-App-Key' in s,
