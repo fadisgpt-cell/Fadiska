@@ -180,3 +180,5 @@ if 'versionName = "1.4.5"' not in g or "versionCode = 16" not in g:
     raise SystemExit("Could not set version 1.4.5 / code 16.")
 gradle.write_text(g)
 print("Applied 1.4.5: white/white-gray text, removed Telegram card, clickable bottom player title, fullscreen live spectrum.")
+
+# Trigger build with the workflow step committed after this patch.
