@@ -231,8 +231,7 @@ val importBackupLauncher = rememberLauncherForActivityResult(
                 .mapNotNull { it.toLongOrNull() }.toSet()
             player.shuffleModeEnabled = shuffle
             player.repeatMode = repeatMode
-            scanMusic()
-            message = "Настройки восстановлены"
+            message = "Настройки восстановлены. Обнови список треков кнопкой обновления."
         } catch (error: Exception) {
             message = "Ошибка импорта: ${error.message ?: "неверный файл"}"
         }
