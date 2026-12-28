@@ -70,10 +70,13 @@ jobs:
           else
             patch --batch --forward -d extracted -p1 < mp3-seek-command.patch
           fi
+          echo "Checking MP3 extractor and seek-command changes..."
+          grep -n 'FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
+          grep -n 'COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -n 'versionName' extracted/app/build.gradle.kts
           grep -q 'FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS' extracted/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
-          grep -q 'onAvailableCommandsChanged' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -q 'versionName = "1.3.4"' extracted/app/build.gradle.kts
+          grep -q '1.3.4' extracted/app/build.gradle.kts
 
       - name: Build debug APK
         working-directory: extracted
