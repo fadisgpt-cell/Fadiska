@@ -312,7 +312,7 @@ if last < 0:
     raise SystemExit("Не найден конец HomeDashboard.")
 home_src = home_src[:last] + footer + home_src[last+2:]
 src = src[:home_start] + home_src + src[home_end:]
-if 'Text("Ничего не играет"' not in src or 'Text("Предыдущий трек"' not in src:
+if 'if (title.isBlank()) "Ничего не играет" else title' not in src or 'Text("Предыдущий трек"' not in src or 'Icon(Icons.Default.SkipNext, "Следующий трек"' not in src:
     raise SystemExit("Нижняя панель управления не сформирована.")
 activity.write_text(src)
 print("Pinned bottom Home transport bar with current track title and artist.")
