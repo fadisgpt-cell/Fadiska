@@ -1,0 +1,97 @@
+--- a/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
++++ b/app/src/main/java/ru/fadis/music/MusicPlaybackService.kt
+@@ -22,12 +22,12 @@
+     override fun onCreate() {
+         super.onCreate()
+
+-        // Some local MP3 files have no Xing/VBRI seek table. Enable the
+-        // constant-bitrate fallback and an incremental index fallback so
+-        // those files expose usable seek points instead of being unseekable.
++        // MediaStore content URIs may not expose a known byte length. ALWAYS
++        // enables the CBR fallback even in that case; index seeking remains
++        // available as a fallback for variable-bitrate files without a TOC.
+         // Other formats (including M4A) keep the default extractors unchanged.
+         val mp3Extractors = DefaultExtractorsFactory().setMp3ExtractorFlags(
+-            Mp3Extractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING or
++            Mp3Extractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING_ALWAYS or
+                 Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING
+         )
+         val mediaSourceFactory = DefaultMediaSourceFactory(this, mp3Extractors)
+--- a/app/src/main/java/ru/fadis/music/MainActivity.kt
++++ b/app/src/main/java/ru/fadis/music/MainActivity.kt
+@@ -275,7 +275,7 @@
+                 currentTrack = selectedTrack
+                 currentStation = null
+                 duration = resolvedDuration(selectedTrack)
+-                canSeek = player.isCurrentMediaItemSeekable || selectedTrack != null
++                canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+             }
+             position = player.currentPosition.coerceAtLeast(0L)
+         }
+
+@@ -283,12 +283,16 @@
+         override fun onPlaybackStateChanged(state: Int) {
+             audioSessionId = MusicPlaybackService.currentAudioSessionId
+             duration = resolvedDuration(latestCurrentTrack)
+-            canSeek = player.isCurrentMediaItemSeekable || latestCurrentTrack != null
++            canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+         }
+
+         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+             duration = resolvedDuration(latestCurrentTrack)
+-            canSeek = player.isCurrentMediaItemSeekable || latestCurrentTrack != null
++            canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
++        }
++
++        override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
++            canSeek = availableCommands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+         }
+     }
+     player.addListener(listener)
+@@ -306,7 +310,7 @@
+         }
+         position = player.currentPosition.coerceAtLeast(0L)
+         duration = resolvedDuration(currentTrack)
+-        canSeek = player.isCurrentMediaItemSeekable || currentTrack != null
++        canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+         visualLevel = (spectrum.maxOrNull() ?: 0.05f).coerceIn(0.05f, 1f)
+         delay(100)
+@@ -743,7 +747,7 @@
+ Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+ Text("О приложении", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+ Text("FADIS MUSIC", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB51F38))
+-Text("Версия 1.3.3")
++Text("Версия 1.3.4")
+ Text("Локальный музыкальный плеер и интернет-радио.")
+ Text("Локальные аудиофайлы доступны без интернета. Радиостанции требуют интернет-соединения.")
+ Text("Сборка: Android / Kotlin / Java 17")
+@@ -827,14 +831,14 @@
+                     sliderPosition = value
+                 },
+                 onValueChangeFinished = {
+-                    if (duration > 0L && (canSeek || player.isCurrentMediaItemSeekable)) {
++                    if (duration > 0L && player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
+                         val target = sliderPosition.toLong().coerceIn(0L, duration)
+                         player.seekTo(target)
+                         onPositionChange(target)
+                     }
+                     isDragging = false
+                 },
+-                enabled = duration > 0L && (canSeek || player.isCurrentMediaItemSeekable),
++                enabled = duration > 0L && canSeek && player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+                 valueRange = 0f..max(1f, duration.toFloat())
+             )
+             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "ru.fadis.music"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 8
+-        versionName = "1.3.3"
++        versionCode = 9
++        versionName = "1.3.4"
+     }
+
+     buildFeatures { compose = true }
