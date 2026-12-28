@@ -45,7 +45,7 @@ for i in range(surface_start, len(home)):
 if surface_end is None:
     raise SystemExit("Could not balance Telegram card Surface arguments.")
 # Surface uses a trailing content lambda; include its complete balanced block too.
-while surface_end < len(home) and home[surface_end] in " \\t\\r\\n":
+while surface_end < len(home) and home[surface_end].isspace():
     surface_end += 1
 if surface_end < len(home) and home[surface_end] == "{":
     brace_depth = 0
@@ -57,7 +57,7 @@ if surface_end < len(home) and home[surface_end] == "{":
         if in_string:
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif ch == '"':
                 in_string = False
