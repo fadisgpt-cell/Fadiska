@@ -43,8 +43,38 @@ for i in range(surface_start, len(home)):
             surface_end = i + 1
             break
 if surface_end is None:
-    raise SystemExit("Could not balance Telegram card Surface.")
-line_start = home.rfind("\n", 0, surface_start) + 1
+    raise SystemExit("Could not balance Telegram card Surface arguments.")
+# Surface uses a trailing content lambda; include its complete balanced block too.
+while surface_end < len(home) and home[surface_end] in " \\t\\r\\n":
+    surface_end += 1
+if surface_end < len(home) and home[surface_end] == "{":
+    brace_depth = 0
+    in_string = False
+    escaped = False
+    block_end = None
+    for i in range(surface_end, len(home)):
+        ch = home[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == "{":
+            brace_depth += 1
+        elif ch == "}":
+            brace_depth -= 1
+            if brace_depth == 0:
+                block_end = i + 1
+                break
+    if block_end is None:
+        raise SystemExit("Could not balance Telegram card content lambda.")
+    surface_end = block_end
+line_start = home.rfind("\\n", 0, surface_start) + 1
 line_end = home.find("\n", surface_end)
 if line_end < 0:
     raise SystemExit("Could not locate end of Telegram card line.")
