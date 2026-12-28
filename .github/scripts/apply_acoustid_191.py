@@ -31,6 +31,7 @@ rc=rc.replace('SetError("Error when set data source fd. return %d.", ret);','Set
 rc=rc.replace('info, bit_rate, channel_count, sample_rate, duration_ms);','info, bit_rate, channel_count, sample_rate, (long long) duration_ms);')
 rc=rc.replace('SetError("Error when flush codec. return %d.", ret);','SetError("Error when flush codec. return %zd.", ret);')
 rc=rc.replace('SetError("Error when seek to. return %d.", ret);','SetError("Error when seek to. return %zd.", ret);')
+rc=rc.replace('SetError("Could not create an audio converter instance, converter ret: %d", ret);','SetError("Could not create an audio converter instance, converter ret: %zd", ret);')
 
 if "#include <cstdarg>" not in header:
     header=header.replace("#include <cstdlib>","#include <cstdlib>\n#include <cstdarg>\n#include <cstdio>",1)
@@ -150,6 +151,11 @@ for line,anchor in [
     if line.strip() not in s:
         if anchor not in s: raise SystemExit("Fpcalc import anchor missing: "+anchor)
         s=s.replace(anchor,anchor+line,1)
+
+if "import androidx.compose.ui.text.input.PasswordVisualTransformation" not in s:
+    fpcalc_import="import com.lalilu.fpcalc.FpcalcParams\n"
+    if fpcalc_import not in s: raise SystemExit("Password field import anchor missing.")
+    s=s.replace(fpcalc_import,fpcalc_import+"import androidx.compose.ui.text.input.PasswordVisualTransformation\n",1)
 
 helper=r"""
 
