@@ -563,11 +563,23 @@ jobs:
       - name: Apply FADIS MUSIC 1.4.6 animations
         run: |
           python3 .github/scripts/apply_player_animations_146.py
-          grep -q 'versionName = "1.4.6"' extracted/app/build.gradle.kts
-          grep -q 'versionCode = 17' extracted/app/build.gradle.kts
-          grep -q 'discRotation = (discRotation + deltaSeconds * 34f) % 360f' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -q 'value = animatedSeekPosition' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -q 'label = "home-tile-alpha"' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("extracted/app/src/main/java/ru/fadis/music")
+          src = (root / "MainActivity.kt").read_text()
+          gradle = Path("extracted/app/build.gradle.kts").read_text()
+          checks = {
+              "version": 'versionName = "1.4.6"' in gradle and "versionCode = 17" in gradle,
+              "disc rotation": "discRotation = (discRotation + deltaSeconds * 34f) % 360f" in src,
+              "animated seek": "value = animatedSeekPosition" in src,
+              "home tile animation": 'label = "home-tile-alpha"' in src,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.4.6 source validation failed.")
+          PY
 
       - name: Print generated Kotlin around compile error
         run: |
