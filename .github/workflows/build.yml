@@ -560,6 +560,15 @@ jobs:
           grep -q 'Column(Modifier.weight(1f).clickable { onOpenPlayer() }' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           ! grep -q 'Наш Telegram' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
 
+      - name: Apply FADIS MUSIC 1.4.6 animations
+        run: |
+          python3 .github/scripts/apply_player_animations_146.py
+          grep -q 'versionName = "1.4.6"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 17' extracted/app/build.gradle.kts
+          grep -q 'discRotation = (discRotation + deltaSeconds * 34f) % 360f' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'value = animatedSeekPosition' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'label = "home-tile-alpha"' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
