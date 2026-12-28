@@ -42,9 +42,9 @@ colors.parent.mkdir(parents=True, exist_ok=True)
 if colors.exists():
     content = colors.read_text()
     if "fadis_launcher_background" not in content:
-        content = content.replace("</resources>", '    <color name="fadis_launcher_background">#FF10070C</color>\\n</resources>')
+        content = content.replace("</resources>", '    <color name="fadis_launcher_background">#FF10070C</color>\n</resources>')
 else:
-    content = '<resources>\\n    <color name="fadis_launcher_background">#FF10070C</color>\\n</resources>\\n'
+    content = '<resources>\n    <color name="fadis_launcher_background">#FF10070C</color>\n</resources>\n'
 colors.write_text(content)
 
 manifest = root / "AndroidManifest.xml"
