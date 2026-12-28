@@ -735,6 +735,35 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.7.0 validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.8.0 notification player
+        run: |
+          python3 .github/scripts/apply_notification_player_180.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("extracted/app")
+          src = (root / "src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          service = (root / "src/main/java/ru/fadis/music/MusicPlaybackService.kt").read_text()
+          gradle = (root / "build.gradle.kts").read_text()
+          manifest = ET.parse(root / "src/main/AndroidManifest.xml").getroot()
+          checks = {
+              "notification session activity": ".setSessionActivity(sessionActivity)" in service,
+              "media notification provider": "setMediaNotificationProvider(notificationProvider)" in service,
+              "notification launches full player": "LaunchedEffect(openPlayerFromNotification)" in src,
+              "existing activity intent handling": "override fun onNewIntent(intent: Intent)" in src,
+              "branded play/pause/skip icons": all((root / "src/main/res/drawable" / name).exists() for name in (
+                  "media3_icon_play.xml", "media3_icon_pause.xml",
+                  "media3_icon_previous.xml", "media3_icon_next.xml",
+                  "media3_notification_small_icon.xml")),
+              "media notification channel": "fadis_media_notification_channel" in (root / "src/main/res/values/strings.xml").read_text(),
+              "version": 'versionName = "1.8.0"' in gradle and "versionCode = 25" in gradle,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.8.0 notification validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
