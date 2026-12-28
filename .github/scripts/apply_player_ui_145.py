@@ -74,7 +74,7 @@ if surface_end < len(home) and home[surface_end] == "{":
     if block_end is None:
         raise SystemExit("Could not balance Telegram card content lambda.")
     surface_end = block_end
-line_start = home.rfind("\\n", 0, surface_start) + 1
+line_start = home.rfind("\n", 0, surface_start) + 1
 line_end = home.find("\n", surface_end)
 if line_end < 0:
     raise SystemExit("Could not locate end of Telegram card line.")
