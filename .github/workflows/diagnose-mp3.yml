@@ -11,35 +11,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Download test MP3 files
+      - name: Prepare diagnostics
         run: |
           mkdir -p diagnostics/audio diagnostics/source
-          python3 - <<'PY'
-          import json, urllib.request, pathlib
-          api = "https://api.github.com/repos/fadisgpt-cell/Fadiska/contents/test-audio?ref=main"
-          req = urllib.request.Request(api, headers={"Accept":"application/vnd.github+json","User-Agent":"FADIS-MUSIC-diagnostics"})
-          items = json.load(urllib.request.urlopen(req))
-          for item in items:
-              if item.get("type") == "file" and item["name"].lower().endswith(".mp3"):
-                  dest = pathlib.Path("diagnostics/audio") / item["name"]
-                  print("Downloading", item["name"], item["size"], "bytes")
-                  urllib.request.urlretrieve(item["download_url"], dest)
-          PY
+          find test-audio -maxdepth 1 -type f -iname '*.mp3' -exec cp -- '{}' diagnostics/audio/ \;
+          ls -lh diagnostics/audio
       - name: Inspect audio metadata and MP3 frame headers
         run: |
           python3 -m pip install --quiet mutagen
           python3 - <<'PY' | tee diagnostics/audio-report.txt
           from pathlib import Path
           from mutagen.mp3 import MP3
-          import struct
           for p in sorted(Path("diagnostics/audio").glob("*.mp3")):
               print("\\nFILE:", p.name, "SIZE:", p.stat().st_size)
               try:
                   a=MP3(p)
                   i=a.info
                   print("duration:", round(i.length,3), "bitrate:", i.bitrate, "sample_rate:", i.sample_rate, "channels:", i.channels, "version:", i.version, "layer:", i.layer, "mode:", i.mode, "protected:", i.protected, "sketchy:", i.sketchy)
-                  with p.open("rb") as f:
-                      head=f.read(1024*1024)
+                  with p.open("rb") as f: head=f.read(1024*1024)
                   for marker in (b"Xing", b"Info", b"VBRI"):
                       print(marker.decode()+":", head.find(marker))
                   print("first_32_bytes:", head[:32].hex())
