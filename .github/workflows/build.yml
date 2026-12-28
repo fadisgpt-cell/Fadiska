@@ -301,8 +301,8 @@ jobs:
 
           page_pattern = r'var page by remember\s*\{\s*mutableStateOf\("Все треки"\)\s*\}'
           src, page_count = re.subn(page_pattern, 'var page by remember { mutableStateOf("Главная") }', src, count=1)
-          if page_count != 1:
-              raise SystemExit("Не найдено ожидаемое начальное состояние страницы.")
+          if page_count == 0 and not re.search(r'var page by remember\\s*\\{\\s*mutableStateOf\\("Главная"\\)\\s*\\}', src):
+              raise SystemExit("Не найдено ожидаемое состояние начальной страницы.")
 
           branch_pattern = r'(?m)^(\s*)when \(page\) \{\s*\n(\s*)"Все треки" -> TrackLibrary\('
           dashboard_branch = '''            when (page) {
