@@ -89,6 +89,13 @@ if "char_size + 1" not in header or "delete result;" not in header or "ReleaseSt
     raise SystemExit("Native safety patch incomplete.")
 jni_header.write_text(header)
 jni_cpp.write_text(cpp)
+# Preserve the upstream LGPL notice alongside the app sources.
+assets=root/"app/src/main/assets/licenses"
+assets.mkdir(parents=True,exist_ok=True)
+license_file=upstream/"LICENSE"
+if license_file.exists():
+    (assets/"fpcalc-LGPL-2.1.txt").write_text(license_file.read_text())
+
 
 gradle=gradle.replace('    implementation("com.github.cy745:fpcalc:75daa4514f")\n',"")
 if 'implementation(project(":fpcalc"))' not in gradle:
@@ -103,8 +110,20 @@ mg=re.sub(r"\nmavenPublishing \{.*?\n\}\n(?=\ndependencies)", "\n", mg, flags=re
 module_gradle.write_text(mg)
 if 'id("com.android.library")' not in root_g:
     match=re.search(r'id\("com.android.application"\)\s+version\s+"([^"]+)"\s+apply false',root_g)
+    if not match:
+        versions=root/"gradle/libs.versions.toml"
+        toml=versions.read_text() if versions.exists() else ""
+        match=re.search(r'(?m)^agp\s*=\s*"([^"]+)"',toml)
     if not match: raise SystemExit("Could not derive Android Gradle Plugin version.")
     root_g=root_g.replace("plugins {",'plugins {\n    id("com.android.library") version "'+match.group(1)+'" apply false',1)
+if 'org.jetbrains.kotlin.android' not in root_g:
+    kotlin_match=re.search(r'id\("org.jetbrains.kotlin.android"\)\s+version\s+"([^"]+)"\s+apply false',root_g)
+    if not kotlin_match:
+        versions=root/"gradle/libs.versions.toml"
+        toml=versions.read_text() if versions.exists() else ""
+        kotlin_match=re.search(r'(?m)^kotlin\s*=\s*"([^"]+)"',toml)
+    if kotlin_match:
+        root_g=root_g.replace("plugins {",'plugins {\n    id("org.jetbrains.kotlin.android") version "'+kotlin_match.group(1)+'" apply false',1)
 
 for line,anchor in [
     ("import com.lalilu.fpcalc.Fpcalc\n","import androidx.media3.session.SessionToken\n"),
@@ -123,7 +142,7 @@ private suspend fun identifyTrackBySound(context:Context, track:Track, userKey:S
     withContext(Dispatchers.IO) {
         val pfd=context.contentResolver.openFileDescriptor(track.uri,"r")
             ?: throw IllegalStateException("Не удалось открыть аудиофайл")
-        val fp=pfd.use { Fpcalc.calc(FpcalcParams(targetFd=it.fd,gMaxDuration=120)) }
+        val fp=pfd.use { fd -> synchronized(Fpcalc) { Fpcalc.calc(FpcalcParams(targetFd=fd.fd,gMaxDuration=120)) } }
         val fingerprint=fp.fingerprint?.takeIf{it.isNotBlank()}
             ?: throw IllegalStateException(fp.errorMessage?.takeIf{it.isNotBlank()} ?: "Chromaprint не создал отпечаток")
         val duration=(fp.sourceDurationMs/1000L).takeIf{it>0L} ?: (track.duration/1000L)
@@ -142,7 +161,12 @@ private suspend fun identifyTrackBySound(context:Context, track:Track, userKey:S
             val stream=if(code in 200..299)c.inputStream else c.errorStream
             val raw=stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}.orEmpty()
             if(code==429) throw IllegalStateException("AcoustID ограничил запросы. Повтори позже.")
-            if(code !in 200..299) throw IllegalStateException("AcoustID: HTTP "+code)
+            if(code !in 200..299) {
+                val errorJson=try { JSONObject(raw) } catch (_:Exception) { null }
+                if(errorJson?.optJSONObject("error")?.optInt("code")==21)
+                    throw IllegalStateException("Добавь личный ключ AcoustID в настройках.")
+                throw IllegalStateException("AcoustID: HTTP "+code)
+            }
             val json=JSONObject(raw)
             if(json.optString("status")!="ok") {
                 val err=json.optJSONObject("error")
@@ -215,6 +239,7 @@ OutlinedTextField(
     value = acoustidUserKey, onValueChange = onAcoustidUserKeyChange,
     modifier = Modifier.fillMaxWidth(), singleLine = true,
     label = { Text("Личный ключ AcoustID") },
+    visualTransformation = PasswordVisualTransformation(),
     placeholder = { Text("Вставь пользовательский API key") },
     supportingText = { Text("Понадобится с 1 января 2027 года. Получить: acoustid.org/api-key") },
     colors = OutlinedTextFieldDefaults.colors(
