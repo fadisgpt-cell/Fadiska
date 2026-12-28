@@ -237,3 +237,5 @@ checks={
 for k,v in checks.items(): print(k+": "+("OK" if v else "MISSING"))
 if not all(checks.values()): raise SystemExit("AcoustID patch validation failed")
 print("AcoustID/Chromaprint integration applied.")
+
+# Integrated into the 1.9.1 APK workflow after the metadata baseline patch.
