@@ -32,7 +32,11 @@ a = src.find(flux_start)
 b = src.find(flux_end, a)
 if a < 0 or b < 0:
     raise SystemExit("Could not locate complete spectral-flux callback block.")
-src = src[:a] + "                    // Fast attack and slower release keep the display responsive without jitter.\n                    spectrum = smoothSpectrum(spectrum, nextSpectrum)" + src[b + len(flux_end):]
+tail = src[b + len(flux_end):]
+spectrum_line = "                    spectrum = smoothSpectrum(spectrum, nextSpectrum)\\n"
+if tail.startswith(spectrum_line):
+    tail = tail[len(spectrum_line):]
+src = src[:a] + "                    // Fast attack and slower release keep the display responsive without jitter.\\n                    spectrum = smoothSpectrum(spectrum, nextSpectrum)" + tail
 # The replacement above retains the original spectrum update exactly once.
 src = src.replace(
     "            beatCounter = beatCounter,\n",
