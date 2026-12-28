@@ -150,7 +150,7 @@ jobs:
             patch --batch --forward -d extracted -p1 < mp3-seek-ui.patch
           fi
           grep -q 'fun resolvedDuration' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
-          grep -Eq 'versionName = "1.3.[345]"' extracted/app/build.gradle.kts
+          grep -Eq 'versionName = "1.3.[3456]"' extracted/app/build.gradle.kts
 
       - name: Verify MP3 seek baseline
         run: |
