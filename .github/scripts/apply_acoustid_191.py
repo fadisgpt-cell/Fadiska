@@ -85,7 +85,7 @@ new_jni="""    FpcalcParams *params_ = jobjectToStruct(env, thiz, params);
     return structToJobject(env, thiz, result);"""
 if old_jni not in cpp: raise SystemExit("JNI parameter lifecycle anchor missing.")
 cpp=cpp.replace(old_jni,new_jni,1)
-if "char_size + 1" not in header or "delete result;" not in header or "ReleaseStringUTFChars" not in header:
+if "char_size + 1" not in header or "vsnprintf(nullptr, 0" not in header or "delete result;" not in header or "ReleaseStringUTFChars" not in header:
     raise SystemExit("Native safety patch incomplete.")
 jni_header.write_text(header)
 jni_cpp.write_text(cpp)
@@ -105,6 +105,7 @@ if 'include(":fpcalc")' not in cfg:
     cfg += '\ninclude(":fpcalc")\nproject(":fpcalc").projectDir = file("../fpcalc-upstream/fpcalc")\n'
 module_gradle=upstream/"fpcalc/build.gradle.kts"
 mg=module_gradle.read_text()
+mg=mg.replace("import com.vanniktech.maven.publish.AndroidSingleVariantLibrary\\n","")
 mg=mg.replace('    id("com.vanniktech.maven.publish") version "0.28.0"\n',"")
 mg=re.sub(r"\nmavenPublishing \{.*?\n\}\n(?=\ndependencies)", "\n", mg, flags=re.S)
 module_gradle.write_text(mg)
