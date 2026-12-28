@@ -764,6 +764,32 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.8.0 notification validation failed.")
           PY
 
+      - name: Apply FADIS MUSIC 1.9.0 automatic metadata recognition
+        run: |
+          python3 .github/scripts/apply_metadata_lookup_190.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("extracted/app")
+          src = (root / "src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          gradle = (root / "build.gradle.kts").read_text()
+          manifest = ET.parse(root / "src/main/AndroidManifest.xml").getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          checks = {
+              "online MusicBrainz search": "musicbrainz.org/ws/2/recording/" in src,
+              "embedded audio tags": "MediaMetadataRetriever.METADATA_KEY_ALBUM" in src,
+              "persistent cache": 'getSharedPreferences("auto_metadata"' in src,
+              "manual edits take priority": 'getSharedPreferences("track_metadata"' in src,
+              "background lookup": "metadataScope.launch" in src and "withContext(Dispatchers.IO)" in src,
+              "internet permission": any(x.tag == "uses-permission" and x.get(ns + "name") == "android.permission.INTERNET" for x in manifest),
+              "version": 'versionName = "1.9.0"' in gradle and "versionCode = 26" in gradle,
+          }
+          for k, v in checks.items():
+              print(f"{k}: {'OK' if v else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("FADIS MUSIC 1.9.0 metadata validation failed.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
