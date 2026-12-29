@@ -54,9 +54,12 @@ if ui_end < 0:
 src = src[:ui_start] + src[ui_end:]
 
 # Replace the recognition action dialog button row with the original close button.
-button_start = src.find("confirmButton = {", src.find("Распознать по звучанию"))
-if button_start < 0:
+recognition_label = src.find('Text("Распознать по звучанию"')
+if recognition_label < 0:
     raise SystemExit("Recognition action button not found.")
+button_start = src.rfind("confirmButton = {", 0, recognition_label)
+if button_start < 0:
+    raise SystemExit("Track details confirmButton not found.")
 button_end = src.find("\n            }", button_start)
 if button_end < 0:
     raise SystemExit("Recognition action button end not found.")
@@ -91,9 +94,18 @@ for line in [
 # Remove local Chromaprint dependency and module registration.
 g = g.replace('    implementation(project(":fpcalc"))\n', "")
 cfg = re.sub(r'\ninclude\(":fpcalc"\)\nproject\(":fpcalc"\)\.projectDir = file\("\.\./fpcalc-upstream/fpcalc"\)\n?', "\n", cfg)
-# Remove library plugin declaration only if no other module uses it.
-if 'id("com.android.library")' in Path("build.gradle.kts").read_text() and 'include(":') not in cfg.replace('include(":app")', ''):
-    pass
+# Remove Android library plugin added solely for the deleted native module.
+root_gradle = Path("build.gradle.kts")
+root_text = root_gradle.read_text()
+root_text, plugin_count = re.subn(
+    r'^\\s*id\\("com\\.android\\.library"\\) version "[^"]+" apply false\\s*\\n',
+    "",
+    root_text,
+    count=1,
+    flags=re.M
+)
+if plugin_count:
+    root_gradle.write_text(root_text)
 
 # Launcher patch leaves 1.9.2; this removal release becomes 1.9.3.
 if 'versionName = "1.9.2"' not in g or "versionCode = 28" not in g:
