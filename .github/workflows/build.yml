@@ -790,33 +790,6 @@ jobs:
               raise SystemExit("FADIS MUSIC 1.9.1 metadata validation failed.")
           PY
 
-      - name: Add AcoustID sound recognition
-        run: |
-          python3 .github/scripts/apply_acoustid_191.py
-          python3 - <<'PY'
-          from pathlib import Path
-          s = Path("extracted/app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
-          g = Path("extracted/app/build.gradle.kts").read_text()
-          cfg = Path("extracted/settings.gradle.kts").read_text()
-          native = Path("fpcalc-upstream/fpcalc/src/main/cpp/fpcalc_jni.h").read_text()
-          checks = {
-              "Local Chromaprint module": 'implementation(project(":fpcalc"))' in g,
-              "fingerprint extraction": "Fpcalc.calc(" in s,
-              "AcoustID lookup": "https://api.acoustid.org/v2/lookup" in s,
-              "manual sound recognition": "Распознать по звучанию" in s,
-              "candidate confirmation": "Подтвердить" in s,
-              "user key setting": "Личный ключ AcoustID" in s,
-              "Local module path": 'project(":fpcalc").projectDir' in cfg,
-              "Native heap overflow fixed": "malloc((char_size + 1)" in native,
-              "Native result deallocation fixed": "delete result;" in native,
-              "version": 'versionName = "1.9.1"' in g and "versionCode = 27" in g,
-          }
-          for k, v in checks.items():
-              print(f"{k}: {'OK' if v else 'MISSING'}")
-          if not all(checks.values()):
-              raise SystemExit("AcoustID integration validation failed.")
-          PY
-
       - name: Apply FADIS MUSIC 1.9.2 launcher icon
         run: |
           python3 .github/scripts/apply_launcher_icon_192.py
@@ -842,6 +815,27 @@ jobs:
               raise SystemExit("Launcher icon validation failed.")
           PY
 
+      - name: Remove AcoustID and Chromaprint; set version 1.9.3
+        run: |
+          python3 .github/scripts/remove_acoustid_193.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("extracted")
+          src = (root / "app/src/main/java/ru/fadis/music/MainActivity.kt").read_text()
+          gradle = (root / "app/build.gradle.kts").read_text()
+          settings = (root / "settings.gradle.kts").read_text()
+          forbidden = ["AcoustID", "Acoustid-", "Fpcalc", "fpcalc", "identifyTrackBySound", "acoustidUserKey", "Личный ключ AcoustID"]
+          leftovers = [x for x in forbidden if x.lower() in src.lower() or x.lower() in gradle.lower() or x.lower() in settings.lower()]
+          if leftovers:
+              raise SystemExit("AcoustID remnants remain: " + ", ".join(leftovers))
+          if 'versionName = "1.9.3"' not in gradle or "versionCode = 29" not in gradle:
+              raise SystemExit("Version 1.9.3 / 29 not configured.")
+          if 'implementation(project(":fpcalc"))' in gradle or 'include(":fpcalc")' in settings:
+              raise SystemExit("Chromaprint module still referenced.")
+          print("AcoustID/Chromaprint removal and version 1.9.3 validated.")
+          PY
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
@@ -859,15 +853,6 @@ jobs:
           name: FADIS-MUSIC-source-diagnostics
           path: FADIS-MUSIC-source-diagnostics.zip
           if-no-files-found: error
-
-      - name: Install Android SDK platforms, NDK and CMake
-        run: |
-          SDK_ROOT="$ANDROID_HOME"
-          if [ -z "$SDK_ROOT" ]; then SDK_ROOT="/usr/local/lib/android/sdk"; fi
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-34" "platforms;android-35" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - name: Build debug APK
         working-directory: extracted
