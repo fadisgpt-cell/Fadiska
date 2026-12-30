@@ -815,6 +815,13 @@ jobs:
               raise SystemExit("Launcher icon validation failed.")
           PY
 
+      - name: Diagnose recognition source anchors
+        run: |
+          echo "=== AcoustID / Chromaprint references in generated source ==="
+          grep -RniE 'acoustid|chromaprint|fpcalc|identifyTrack' extracted/app/src/main/java extracted/app/build.gradle.kts extracted/settings.gradle.kts || true
+          echo "=== Top-level Kotlin declarations near recognition code ==="
+          grep -nE '^(private )?(suspend )?(fun|val|var|const val|data class)|Acoust|Fpcalc|identify' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | tail -n 120 || true
+
       - name: Remove AcoustID and Chromaprint; set version 1.9.3
         run: |
           python3 .github/scripts/remove_acoustid_193.py
