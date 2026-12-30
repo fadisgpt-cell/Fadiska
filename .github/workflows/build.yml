@@ -1,4 +1,5 @@
 name: Build FADIS MUSIC APK
+# Rebuild after idempotent AcoustID cleanup.
 
 on:
   push:
