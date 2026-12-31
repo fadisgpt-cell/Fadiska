@@ -857,6 +857,17 @@ jobs:
           ! grep -Eq 'DuckDuckGo|Bing|Brave Search' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
           test -f extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
 
+      - name: Apply app-scoped AdGuard DNS VPN
+        run: |
+          python3 .github/scripts/apply_app_dns_200.py
+          grep -q 'versionName = "2.0.0"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 36' extracted/app/build.gradle.kts
+          grep -q 'class AppDnsVpnService : VpnService()' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
+          grep -q '.addAllowedApplication(packageName)' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
+          grep -q '.addRoute(VIRTUAL_DNS, 32)' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
+          grep -q 'FOREGROUND_SERVICE_SPECIAL_USE' extracted/app/src/main/AndroidManifest.xml
+          grep -q 'Отключить AdGuard DNS' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
