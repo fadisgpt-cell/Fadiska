@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,15 +48,48 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 
-private data class WebAudioResult(val title: String, val snippet: String, val url: String, val host: String, val isDirectAudio: Boolean)
+private data class WebAudioResult(
+    val title: String,
+    val snippet: String,
+    val url: String,
+    val host: String,
+    val source: String,
+    val isDirectAudio: Boolean
+)
+
+private data class SearchEngine(
+    val name: String,
+    val baseUrl: String,
+    val kind: SearchEngineKind
+)
+
+private enum class SearchEngineKind { DUCKDUCKGO, BING, BRAVE }
+
+private data class EngineSearchResult(
+    val engine: String,
+    val results: List<WebAudioResult>,
+    val error: String? = null
+)
+
+private val publicSearchEngines = listOf(
+    SearchEngine("DuckDuckGo", "https://html.duckduckgo.com/html/?q=", SearchEngineKind.DUCKDUCKGO),
+    SearchEngine("Bing", "https://www.bing.com/search?q=", SearchEngineKind.BING),
+    SearchEngine("Brave Search", "https://search.brave.com/search?q=", SearchEngineKind.BRAVE)
+)
 
 @Composable
 fun InternetSearchPage() {
@@ -98,51 +132,101 @@ fun InternetSearchPage() {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Интернет-поиск музыки", style = MaterialTheme.typography.titleLarge)
-        Text("Поиск по публичным веб-страницам. Скачать можно только аудиофайлы, которые сайт отдаёт напрямую; ограничения сайтов не обходятся.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "Поиск одновременно в DuckDuckGo, Bing и Brave Search. Результаты объединяются; скачать можно прямые аудиофайлы, которые сайт отдаёт без ограничений.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         OutlinedTextField(
-            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
             label = { Text("Исполнитель или название песни") },
             trailingIcon = {
                 TextButton(enabled = query.isNotBlank() && !loading, onClick = {
+                    val searchQuery = query.trim().take(200)
                     loading = true
-                    status = "Ищу в интернете…"
+                    results = emptyList()
+                    status = "Ищу сразу в трёх поисковиках…"
                     scope.launch {
-                        val outcome = withContext(Dispatchers.IO) { searchPublicWeb(query.trim().take(200)) }
-                        results = outcome.first
-                        status = outcome.second
-                        loading = false
+                        try {
+                            val outcome = withContext(Dispatchers.IO) { searchPublicWeb(searchQuery) }
+                            results = outcome.first
+                            status = outcome.second
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            status = "Ошибка поиска: ${e.localizedMessage ?: "нет соединения"}."
+                        } finally {
+                            loading = false
+                        }
                     }
-                }) { Icon(Icons.Default.Search, contentDescription = null); Text("Найти") }
+                }) {
+                    Icon(Icons.Default.Search, contentDescription = null)
+                    Text("Найти")
+                }
             }
         )
-        OutlinedTextField(value = directUrl, onValueChange = { directUrl = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Прямая ссылка на аудиофайл") }, placeholder = { Text("https://example.com/song.mp3") })
+        OutlinedTextField(
+            value = directUrl,
+            onValueChange = { directUrl = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Прямая ссылка на аудиофайл") },
+            placeholder = { Text("https://example.com/song.mp3") }
+        )
         Button(onClick = { download(directUrl) }, enabled = directUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Download, contentDescription = null); Text("Скачать в FADIS MUSIC")
+            Icon(Icons.Default.Download, contentDescription = null)
+            Text("Скачать в FADIS MUSIC")
         }
         if (loading) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text("Поиск…") }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularProgressIndicator()
+                Text("Проверяю DuckDuckGo, Bing и Brave Search…")
+            }
         } else {
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (results.isEmpty() && query.isNotBlank()) {
                 TextButton(onClick = {
-                    val encoded = URLEncoder.encode(query.trim().take(200), Charsets.UTF_8.name())
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=$encoded"))) }
-                }) { Text("Открыть поиск в браузере") }
+                    val encoded = URLEncoder.encode(query.trim().take(200), StandardCharsets.UTF_8.name())
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$encoded"))) }
+                }) {
+                    Text("Открыть поиск в браузере")
+                }
             }
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.url }) { result ->
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(result.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (result.snippet.isNotBlank()) Text(result.snippet, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(result.host, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (result.snippet.isNotBlank()) {
+                            Text(result.snippet, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(
+                            "${result.source} · ${result.host}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (result.isDirectAudio) TextButton(onClick = { download(result.url) }) { Icon(Icons.Default.Download, contentDescription = null); Text("Скачать") }
+                            if (result.isDirectAudio) {
+                                TextButton(onClick = { download(result.url) }) {
+                                    Icon(Icons.Default.Download, contentDescription = null)
+                                    Text("Скачать")
+                                }
+                            }
                             TextButton(onClick = {
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.url))) }
                                     .onFailure { Toast.makeText(context, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show() }
-                            }) { Icon(Icons.Default.OpenInBrowser, contentDescription = null); Text(if (result.isDirectAudio) "Открыть" else "Открыть сайт") }
+                            }) {
+                                Icon(Icons.Default.OpenInBrowser, contentDescription = null)
+                                Text(if (result.isDirectAudio) "Открыть" else "Открыть сайт")
+                            }
                         }
                     }
                 }
@@ -152,36 +236,141 @@ fun InternetSearchPage() {
 }
 
 private suspend fun searchPublicWeb(query: String): Pair<List<WebAudioResult>, String> {
-    return try {
-        val encoded = URLEncoder.encode(query, Charsets.UTF_8.name())
-        val connection = (URL("https://html.duckduckgo.com/html/?q=$encoded").openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"; connectTimeout = 12_000; readTimeout = 15_000
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-            setRequestProperty("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.7")
-            setRequestProperty("Accept", "text/html,application/xhtml+xml")
-        }
-        try {
-            val code = connection.responseCode
-            if (code !in 200..299) return emptyList<WebAudioResult>() to "Поисковый сайт вернул HTTP $code. Попробуй позже или открой поиск в браузере."
-            val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                buildString { while (length < 2_000_000) { val line = reader.readLine() ?: break; append(line).append('\n') } }
+    val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name())
+    val attempts = supervisorScope {
+        publicSearchEngines.map { engine ->
+            async(Dispatchers.IO) {
+                val result = withTimeoutOrNull(14_000L) { searchOneEngine(engine, encoded) }
+                result ?: EngineSearchResult(engine.name, emptyList(), "тайм-аут")
             }
-            val found = Jsoup.parse(html).select(".result").mapNotNull { item ->
-                val anchor = item.selectFirst("a.result__a") ?: return@mapNotNull null
-                val raw = anchor.attr("href")
-                val target = runCatching { Uri.parse(raw).getQueryParameter("uddg") ?: raw }.getOrDefault(raw)
-                val safeUrl = target.trim().takeIf { it.startsWith("https://", true) } ?: return@mapNotNull null
-                val host = Uri.parse(safeUrl).host ?: return@mapNotNull null
-                WebAudioResult(anchor.text().ifBlank { host }, item.selectFirst(".result__snippet")?.text().orEmpty(), safeUrl, host, isSupportedAudioPath(Uri.parse(safeUrl).lastPathSegment.orEmpty()))
-            }.distinctBy { it.url }.take(25)
-            if (found.isEmpty()) emptyList<WebAudioResult>() to "Результатов не найдено. Поисковик мог ограничить автоматические запросы; попробуй открыть поиск в браузере."
-            else found to "Найдено результатов: ${found.size}. Страницы открываются в браузере; прямые аудиофайлы можно скачать здесь."
-        } finally { connection.disconnect() }
+        }.awaitAll()
+    }
+
+    val merged = attempts.flatMap { it.results }
+        .distinctBy { it.url.lowercase(Locale.ROOT) }
+        .take(40)
+
+    if (merged.isNotEmpty()) {
+        val successful = attempts.count { it.results.isNotEmpty() }
+        val directCount = merged.count { it.isDirectAudio }
+        val summary = buildString {
+            append("Найдено: ${merged.size}. Источников с результатами: ${successful}/${publicSearchEngines.size}.")
+            if (directCount > 0) append(" Прямых аудиофайлов: ${directCount}.")
+            else append(" Прямых аудиофайлов среди результатов не обнаружено.")
+        }
+        return merged to summary
+    }
+
+    val failures = attempts.filter { !it.error.isNullOrBlank() }.joinToString("; ") { "${it.engine}: ${it.error}" }
+    val message = if (failures.isBlank()) {
+        "Поисковики не вернули результаты. Попробуй изменить запрос или открыть поиск в браузере."
+    } else {
+        "Автоматический поиск не получил результатов. $failures. Попробуй позже или открой поиск в браузере."
+    }
+    return emptyList<WebAudioResult>() to message
+}
+
+private fun searchOneEngine(engine: SearchEngine, encodedQuery: String): EngineSearchResult {
+    val requestUrl = engine.baseUrl + encodedQuery
+    val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 8_000
+        readTimeout = 10_000
+        instanceFollowRedirects = true
+        setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        )
+        setRequestProperty("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.7")
+        setRequestProperty("Accept", "text/html,application/xhtml+xml")
+    }
+
+    return try {
+        val code = connection.responseCode
+        if (code !in 200..299) {
+            EngineSearchResult(engine.name, emptyList(), "HTTP $code")
+        } else {
+            val html = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
+                buildString {
+                    while (length < 1_500_000) {
+                        val line = reader.readLine() ?: break
+                        append(line).append('\n')
+                    }
+                }
+            }
+            val document = Jsoup.parse(html, requestUrl)
+            val parsed = when (engine.kind) {
+                SearchEngineKind.DUCKDUCKGO -> parseDuckDuckGo(document)
+                SearchEngineKind.BING -> parseBing(document)
+                SearchEngineKind.BRAVE -> parseBrave(document)
+            }
+            val results = parsed.mapNotNull { item ->
+                val title = item.first.text().trim()
+                val target = resolveSearchResultUrl(item.first.attr("href"), requestUrl, engine.kind) ?: return@mapNotNull null
+                val uri = Uri.parse(target)
+                val host = uri.host ?: return@mapNotNull null
+                if (host.equals("duckduckgo.com", true) || host.endsWith(".duckduckgo.com", true) ||
+                    host.equals("bing.com", true) || host.endsWith(".bing.com", true) ||
+                    host.equals("search.brave.com", true)) return@mapNotNull null
+                WebAudioResult(
+                    title = title.ifBlank { host },
+                    snippet = item.second,
+                    url = target,
+                    host = host.removePrefix("www."),
+                    source = engine.name,
+                    isDirectAudio = isSupportedAudioPath(uri.lastPathSegment.orEmpty())
+                )
+            }.distinctBy { it.url }.take(20)
+            EngineSearchResult(engine.name, results)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        emptyList<WebAudioResult>() to "Ошибка поиска: ${e.localizedMessage ?: "нет соединения"}."
+        EngineSearchResult(engine.name, emptyList(), e.localizedMessage ?: "ошибка запроса")
+    } finally {
+        connection.disconnect()
     }
+}
+
+private fun parseDuckDuckGo(document: org.jsoup.nodes.Document): List<Pair<Element, String>> =
+    document.select(".result").mapNotNull { item ->
+        val anchor = item.selectFirst("a.result__a") ?: return@mapNotNull null
+        anchor to item.selectFirst(".result__snippet")?.text().orEmpty()
+    }
+
+private fun parseBing(document: org.jsoup.nodes.Document): List<Pair<Element, String>> =
+    document.select("li.b_algo").mapNotNull { item ->
+        val anchor = item.selectFirst("h2 a") ?: return@mapNotNull null
+        anchor to item.selectFirst("p")?.text().orEmpty()
+    }
+
+private fun parseBrave(document: org.jsoup.nodes.Document): List<Pair<Element, String>> =
+    document.select(".snippet").mapNotNull { item ->
+        val anchor = item.selectFirst("a.snippet-title") ?: item.selectFirst("a[href]") ?: return@mapNotNull null
+        anchor to (item.selectFirst(".snippet-description")?.text()
+            ?: item.selectFirst("p")?.text()).orEmpty()
+    }
+
+private fun resolveSearchResultUrl(raw: String, baseUrl: String, engine: SearchEngineKind): String? {
+    if (raw.isBlank()) return null
+    val absolute = runCatching { URL(URL(baseUrl), raw).toString() }.getOrNull() ?: return null
+    val parsed = Uri.parse(absolute)
+    val decoded = when (engine) {
+        SearchEngineKind.DUCKDUCKGO -> parsed.getQueryParameter("uddg")
+        SearchEngineKind.BING -> {
+            val value = parsed.getQueryParameter("u")
+            if (value.isNullOrBlank()) null else runCatching {
+                val payload = value.removePrefix("a1")
+                String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), StandardCharsets.UTF_8)
+            }.getOrNull()
+        }
+        SearchEngineKind.BRAVE -> null
+    }
+    val candidate = decoded ?: absolute
+    val target = runCatching { Uri.parse(candidate) }.getOrNull() ?: return null
+    if (!target.scheme.equals("https", true) && !target.scheme.equals("http", true)) return null
+    if (target.host.isNullOrBlank()) return null
+    return target.toString()
 }
 
 private fun isSupportedAudioPath(path: String): Boolean =
@@ -203,13 +392,21 @@ private fun enqueueAudioDownload(context: Context, url: String) {
     val base = cleaned.substringBeforeLast('.', cleaned).ifBlank { "audio" }
     val fileName = "${base}_${System.currentTimeMillis()}.$ext"
     val mime = when (ext) {
-        "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"; "aac" -> "audio/aac"; "flac" -> "audio/flac"
-        "ogg", "opus" -> "audio/ogg"; "wav" -> "audio/wav"; else -> "application/octet-stream"
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        "aac" -> "audio/aac"
+        "flac" -> "audio/flac"
+        "ogg", "opus" -> "audio/ogg"
+        "wav" -> "audio/wav"
+        else -> "application/octet-stream"
     }
     val request = DownloadManager.Request(Uri.parse(safeUrl))
-        .setTitle(cleaned).setDescription("FADIS MUSIC — загрузка аудио").setMimeType(mime)
+        .setTitle(cleaned)
+        .setDescription("FADIS MUSIC — загрузка аудио")
+        .setMimeType(mime)
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setAllowedOverMetered(true).setAllowedOverRoaming(false)
+        .setAllowedOverMetered(true)
+        .setAllowedOverRoaming(false)
         .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "FADIS MUSIC/$fileName")
     (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
 }
