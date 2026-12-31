@@ -865,6 +865,8 @@ jobs:
           grep -q 'class AppDnsVpnService : VpnService()' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
           grep -q '.addAllowedApplication(packageName)' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
           grep -q '.addRoute(VIRTUAL_DNS, 32)' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
+          grep -q 'dns.adguard-dns.com' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
+          grep -q 'DOT_PORT = 853' extracted/app/src/main/java/ru/fadis/music/AppDnsVpnService.kt
           grep -q 'FOREGROUND_SERVICE_SPECIAL_USE' extracted/app/src/main/AndroidManifest.xml
           grep -q 'Отключить AdGuard DNS' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
 
