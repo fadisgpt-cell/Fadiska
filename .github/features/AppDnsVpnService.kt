@@ -10,9 +10,13 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.net.DatagramPacket
-import java.net.DatagramSocket
-import java.net.InetAddress
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -112,21 +116,44 @@ class AppDnsVpnService : VpnService() {
     }
 
     private fun queryAdGuard(query: ByteArray): ByteArray? {
+        // AdGuard DNS-over-TLS: RFC 7858 length-prefixed DNS messages on TCP/853.
         val servers = arrayOf("94.140.14.14", "94.140.15.15")
         for (server in servers) {
+            var rawSocket: Socket? = null
+            var tlsSocket: SSLSocket? = null
             try {
-                DatagramSocket().use { socket ->
-                    if (!protect(socket)) return null
-                    socket.soTimeout = 3500
-                    val address = InetAddress.getByName(server)
-                    socket.send(DatagramPacket(query, query.size, address, 53))
-                    val buffer = ByteArray(4096)
-                    val received = DatagramPacket(buffer, buffer.size)
-                    socket.receive(received)
-                    if (received.length >= 12) return buffer.copyOf(received.length)
+                rawSocket = Socket()
+                if (!protect(rawSocket)) return null
+                rawSocket.connect(InetSocketAddress(server, DOT_PORT), 4000)
+                rawSocket.soTimeout = 4000
+
+                val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                tlsSocket = factory.createSocket(rawSocket, DOT_HOST, DOT_PORT, true) as SSLSocket
+                tlsSocket.soTimeout = 4000
+                val parameters = tlsSocket.sslParameters
+                parameters.endpointIdentificationAlgorithm = "HTTPS"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    parameters.serverNames = listOf(SNIHostName(DOT_HOST))
                 }
+                tlsSocket.sslParameters = parameters
+                tlsSocket.startHandshake()
+
+                val output = DataOutputStream(tlsSocket.outputStream)
+                output.writeShort(query.size)
+                output.write(query)
+                output.flush()
+
+                val input = DataInputStream(tlsSocket.inputStream)
+                val responseLength = input.readUnsignedShort()
+                if (responseLength < 12 || responseLength > 4096) continue
+                val response = ByteArray(responseLength)
+                input.readFully(response)
+                return response
             } catch (_: Exception) {
-                // Try the secondary official AdGuard resolver.
+                // Retry using AdGuard's secondary resolver IP with the same TLS hostname.
+            } finally {
+                try { tlsSocket?.close() } catch (_: Exception) {}
+                try { rawSocket?.close() } catch (_: Exception) {}
             }
         }
         return null
@@ -261,6 +288,8 @@ class AppDnsVpnService : VpnService() {
         private const val NOTIFICATION_ID = 4207
         private const val TUN_ADDRESS = "10.111.0.2"
         private const val VIRTUAL_DNS = "10.111.0.1"
+        private const val DOT_HOST = "dns.adguard-dns.com"
+        private const val DOT_PORT = 853
         private val VIRTUAL_DNS_BYTES = byteArrayOf(10, 111, 0, 1)
     }
 }
