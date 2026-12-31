@@ -844,6 +844,15 @@ jobs:
           print("AcoustID/Chromaprint removal and version 1.9.3 validated.")
           PY
 
+      - name: Apply FADIS MUSIC 1.9.4 internet search and downloads
+        run: |
+          python3 .github/scripts/apply_internet_search_194.py
+          grep -q 'versionName = "1.9.4"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 30' extracted/app/build.gradle.kts
+          grep -q '"Поиск" -> InternetSearchPage()' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
+          grep -q 'org.jsoup:jsoup:1.18.3' extracted/app/build.gradle.kts
+          test -f extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
+
       - name: Print generated Kotlin around compile error
         run: |
           nl -ba extracted/app/src/main/java/ru/fadis/music/MainActivity.kt | sed -n '395,435p'
