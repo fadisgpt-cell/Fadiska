@@ -65,7 +65,7 @@ checks = {
     "search screen": (target_dir / "InternetSearchPage.kt").is_file(),
     "no external search engines": all(name not in feature.read_text(encoding="utf-8") for name in ("DuckDuckGo", "Bing", "Brave Search")),
     "embedded Zaycev WebView": 'WebView(ctx)' in feature.read_text(encoding="utf-8") and 'https://zaycev.net/' in feature.read_text(encoding="utf-8"),
-    "version 1.9.8 / 34": 'versionName = "1.9.7"' in g and 'versionCode = 33' in g,
+    "version 1.9.8 / 34": 'versionName = "1.9.8"' in g and 'versionCode = 34' in g,
     "legacy storage permission": permission in m,
 }
 for name, ok in checks.items():
