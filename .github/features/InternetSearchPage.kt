@@ -1,8 +1,11 @@
 package ru.fadis.music
 
+import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
+import android.net.VpnService
+import android.os.Build
 import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -28,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +55,34 @@ fun InternetSearchPage() {
     val webViewState = remember { mutableStateOf<WebView?>(null) }
     val query = remember { mutableStateOf("") }
     val pageTitle = remember { mutableStateOf("Zaycev.net") }
+    val dnsEnabled = remember {
+        mutableStateOf(context.getSharedPreferences(AppDnsVpnService.PREFS, Context.MODE_PRIVATE)
+            .getBoolean(AppDnsVpnService.KEY_ENABLED, false))
+    }
+
+    fun startDnsService() {
+        val intent = Intent(context, AppDnsVpnService::class.java).setAction(AppDnsVpnService.ACTION_START)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+        else context.startService(intent)
+        dnsEnabled.value = true
+    }
+
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) startDnsService()
+    }
+
+    fun toggleDns() {
+        if (dnsEnabled.value) {
+            context.startService(Intent(context, AppDnsVpnService::class.java).setAction(AppDnsVpnService.ACTION_STOP))
+            dnsEnabled.value = false
+        } else {
+            val permissionIntent = VpnService.prepare(context)
+            if (permissionIntent == null) startDnsService()
+            else vpnPermissionLauncher.launch(permissionIntent)
+        }
+    }
 
     fun search() {
         val value = query.value.trim().take(200)
@@ -63,6 +96,16 @@ fun InternetSearchPage() {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Музыкальный каталог Zaycev.net", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { toggleDns() }) {
+                Text(if (dnsEnabled.value) "Отключить AdGuard DNS" else "Включить AdGuard DNS")
+            }
+            Text(
+                if (dnsEnabled.value) "Фильтр активен" else "Фильтр выключен",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedTextField(
                 value = query.value,
