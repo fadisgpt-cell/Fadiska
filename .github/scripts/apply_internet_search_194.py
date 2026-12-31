@@ -48,9 +48,9 @@ if 'implementation("org.jsoup:jsoup:1.18.3")' not in g:
     g = g.replace(anchor, anchor + '\n    implementation("org.jsoup:jsoup:1.18.3")', 1)
 
 if 'versionName = "1.9.3"' in g and 'versionCode = 29' in g:
-    g = g.replace('versionCode = 29', 'versionCode = 31', 1)
-    g = g.replace('versionName = "1.9.3"', 'versionName = "1.9.5"', 1)
-elif not ('versionName = "1.9.5"' in g and 'versionCode = 31' in g):
+    g = g.replace('versionCode = 29', 'versionCode = 32', 1)
+    g = g.replace('versionName = "1.9.3"', 'versionName = "1.9.6"', 1)
+elif not ('versionName = "1.9.6"' in g and 'versionCode = 32' in g):
     fail("Internet search patch: unexpected source version; refusing an unsafe version bump.")
 gradle.write_text(g, encoding="utf-8")
 
@@ -69,7 +69,7 @@ checks = {
     "search icon": '"Поиск" -> Icons.Default.Search' in src,
     "search screen": (target_dir / "InternetSearchPage.kt").is_file(),
     "Jsoup dependency": 'implementation("org.jsoup:jsoup:1.18.3")' in g,
-    "version 1.9.5 / 31": 'versionName = "1.9.5"' in g and 'versionCode = 31' in g,
+    "version 1.9.6 / 32": 'versionName = "1.9.5"' in g and 'versionCode = 31' in g,
     "legacy storage permission": permission in m,
     "three search engines": all(name in feature.read_text(encoding="utf-8") for name in ("DuckDuckGo", "Bing", "Brave Search")),
 }
@@ -77,4 +77,4 @@ for name, ok in checks.items():
     print(f"{name}: {'OK' if ok else 'MISSING'}")
 if not all(checks.values()):
     fail("Internet search feature validation failed.")
-print("Internet search feature 1.9.5 applied successfully.")
+print("Internet search feature 1.9.6 applied successfully.")
