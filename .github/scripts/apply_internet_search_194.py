@@ -41,17 +41,12 @@ target_dir.mkdir(parents=True, exist_ok=True)
 shutil.copy2(feature, target_dir / "InternetSearchPage.kt")
 
 g = gradle.read_text(encoding="utf-8")
-if 'implementation("org.jsoup:jsoup:1.18.3")' not in g:
-    anchor = '    implementation("androidx.core:core-ktx:1.15.0")'
-    if g.count(anchor) != 1:
-        fail("Internet search patch: Gradle dependency anchor is missing or ambiguous.")
-    g = g.replace(anchor, anchor + '\n    implementation("org.jsoup:jsoup:1.18.3")', 1)
-
+g = g.replace('    implementation("org.jsoup:jsoup:1.18.3")\n', '')
 if 'versionName = "1.9.3"' in g and 'versionCode = 29' in g:
-    g = g.replace('versionCode = 29', 'versionCode = 33', 1)
-    g = g.replace('versionName = "1.9.3"', 'versionName = "1.9.7"', 1)
-elif not ('versionName = "1.9.7"' in g and 'versionCode = 33' in g):
-    fail("Internet search patch: unexpected source version; refusing an unsafe version bump.")
+    g = g.replace('versionCode = 29', 'versionCode = 34', 1)
+    g = g.replace('versionName = "1.9.3"', 'versionName = "1.9.8"', 1)
+elif not ('versionName = "1.9.8"' in g and 'versionCode = 34' in g):
+    fail("Zaycev patch: unexpected source version; refusing unsafe version bump.")
 gradle.write_text(g, encoding="utf-8")
 
 m = manifest.read_text(encoding="utf-8")
@@ -68,14 +63,13 @@ checks = {
     "search navigation item": new_nav in src,
     "search icon": '"Поиск" -> Icons.Default.Search' in src,
     "search screen": (target_dir / "InternetSearchPage.kt").is_file(),
-    "Jsoup dependency": 'implementation("org.jsoup:jsoup:1.18.3")' in g,
-    "version 1.9.7 / 33": 'versionName = "1.9.7"' in g and 'versionCode = 33' in g,
+    "no external search engines": all(name not in feature.read_text(encoding="utf-8") for name in ("DuckDuckGo", "Bing", "Brave Search")),
+    "embedded Zaycev WebView": 'WebView(ctx)' in feature.read_text(encoding="utf-8") and 'https://zaycev.net/' in feature.read_text(encoding="utf-8"),
+    "version 1.9.8 / 34": 'versionName = "1.9.7"' in g and 'versionCode = 33' in g,
     "legacy storage permission": permission in m,
-    "three search engines": all(name in feature.read_text(encoding="utf-8") for name in ("DuckDuckGo", "Bing", "Brave Search")),
-    "Zaycev.net search action": 'Искать на Zaycev.net' in feature.read_text(encoding="utf-8"),
 }
 for name, ok in checks.items():
     print(f"{name}: {'OK' if ok else 'MISSING'}")
 if not all(checks.values()):
     fail("Internet search feature validation failed.")
-print("Internet search feature 1.9.7 applied successfully.")
+print("Zaycev.net embedded search feature 1.9.8 applied successfully.")
