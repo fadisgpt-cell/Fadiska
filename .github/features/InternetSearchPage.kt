@@ -8,6 +8,7 @@ import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -38,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.webkit.URLUtil
+import java.io.ByteArrayInputStream
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -94,6 +96,42 @@ fun InternetSearchPage() {
                     CookieManager.getInstance().setAcceptCookie(true)
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
+                        private val blockedAdHosts = setOf(
+                            "doubleclick.net",
+                            "googlesyndication.com",
+                            "googleadservices.com",
+                            "adservice.google.com",
+                            "adnxs.com",
+                            "adform.net",
+                            "adroll.com",
+                            "criteo.com",
+                            "taboola.com",
+                            "outbrain.com",
+                            "mgid.com",
+                            "popads.net",
+                            "propellerads.com",
+                            "smartadserver.com",
+                            "adsterra.com",
+                            "adfox.ru",
+                            "yandexadexchange.net"
+                        )
+
+                        private fun isAdHost(host: String?): Boolean {
+                            val normalized = host?.lowercase()?.trimEnd('.') ?: return false
+                            return blockedAdHosts.any { normalized == it || normalized.endsWith(".$it") }
+                        }
+
+                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                            if (isAdHost(request.url.host)) {
+                                return WebResourceResponse(
+                                    "text/plain",
+                                    "utf-8",
+                                    ByteArrayInputStream(ByteArray(0))
+                                )
+                            }
+                            return super.shouldInterceptRequest(view, request)
+                        }
+
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             val uri = request.url
                             return !(uri.scheme.equals("https", true) &&
