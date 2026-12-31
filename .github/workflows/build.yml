@@ -844,14 +844,16 @@ jobs:
           print("AcoustID/Chromaprint removal and version 1.9.3 validated.")
           PY
 
-      - name: Apply FADIS MUSIC 1.9.8 embedded Zaycev-only search
+      - name: Apply FADIS MUSIC 1.9.9 Zaycev search with ad filtering
         run: |
           python3 .github/scripts/apply_internet_search_194.py
-          grep -q 'versionName = "1.9.8"' extracted/app/build.gradle.kts
-          grep -q 'versionCode = 34' extracted/app/build.gradle.kts
+          grep -q 'versionName = "1.9.9"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 35' extracted/app/build.gradle.kts
           grep -q '"Поиск" -> InternetSearchPage()' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'WebView(ctx)' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
           grep -q 'https://zaycev.net/' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
+          grep -q 'shouldInterceptRequest' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
+          grep -q 'blockedAdHosts' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
           ! grep -Eq 'DuckDuckGo|Bing|Brave Search' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
           test -f extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
 
