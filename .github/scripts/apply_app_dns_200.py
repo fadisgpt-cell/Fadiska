@@ -67,6 +67,7 @@ checks = {
     "app-only allowlist": ".addAllowedApplication(packageName)" in target.read_text(encoding="utf-8"),
     "AdGuard primary resolver": '"94.140.14.14"' in target.read_text(encoding="utf-8"),
     "AdGuard secondary resolver": '"94.140.15.15"' in target.read_text(encoding="utf-8"),
+    "encrypted DNS-over-TLS": '"dns.adguard-dns.com"' in target.read_text(encoding="utf-8") and "DOT_PORT = 853" in target.read_text(encoding="utf-8"),
     "DNS-only route": '.addRoute(VIRTUAL_DNS, 32)' in target.read_text(encoding="utf-8"),
 }
 for name, ok in checks.items():
