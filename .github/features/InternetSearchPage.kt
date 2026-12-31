@@ -366,7 +366,7 @@ private fun searchOneEngine(engine: SearchEngine, encodedQuery: String): EngineS
                 buildString {
                     while (length < 1_500_000) {
                         val line = reader.readLine() ?: break
-                        append(line).append('\\n')
+                        append(line).append('\n')
                     }
                 }
             }
