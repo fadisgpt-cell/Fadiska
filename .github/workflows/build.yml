@@ -844,11 +844,11 @@ jobs:
           print("AcoustID/Chromaprint removal and version 1.9.3 validated.")
           PY
 
-      - name: Apply FADIS MUSIC 1.9.5 multi-engine internet search
+      - name: Apply FADIS MUSIC 1.9.6 relevant music search
         run: |
           python3 .github/scripts/apply_internet_search_194.py
-          grep -q 'versionName = "1.9.5"' extracted/app/build.gradle.kts
-          grep -q 'versionCode = 31' extracted/app/build.gradle.kts
+          grep -q 'versionName = "1.9.6"' extracted/app/build.gradle.kts
+          grep -q 'versionCode = 32' extracted/app/build.gradle.kts
           grep -q '"Поиск" -> InternetSearchPage()' extracted/app/src/main/java/ru/fadis/music/MainActivity.kt
           grep -q 'org.jsoup:jsoup:1.18.3' extracted/app/build.gradle.kts
           grep -q 'DuckDuckGo' extracted/app/src/main/java/ru/fadis/music/InternetSearchPage.kt
