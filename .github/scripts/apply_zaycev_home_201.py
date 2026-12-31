@@ -59,11 +59,9 @@ button = r'''        Button(
             ),
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp)
         ) {
-            Icon(Icons.Default.MusicNote, contentDescription = null)
+            Icon(Icons.Default.LibraryMusic, contentDescription = null)
             Spacer(Modifier.width(9.dp))
             Text("Zaycev.net", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(5.dp))
-            Icon(Icons.Default.OpenInNew, contentDescription = "Открыть сайт")
         }
 '''
 home = home.replace(anchor, button + anchor, 1)
