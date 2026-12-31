@@ -236,38 +236,97 @@ fun InternetSearchPage() {
 }
 
 private suspend fun searchPublicWeb(query: String): Pair<List<WebAudioResult>, String> {
-    val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name())
+    val searchQueries = buildMusicSearchQueries(query)
     val attempts = supervisorScope {
         publicSearchEngines.map { engine ->
             async(Dispatchers.IO) {
-                val result = withTimeoutOrNull(14_000L) { searchOneEngine(engine, encoded) }
-                result ?: EngineSearchResult(engine.name, emptyList(), "тайм-аут")
+                val queryAttempts = supervisorScope {
+                    searchQueries.map { candidate ->
+                        async(Dispatchers.IO) {
+                            val encoded = URLEncoder.encode(candidate, StandardCharsets.UTF_8.name())
+                            withTimeoutOrNull(14_000L) { searchOneEngine(engine, encoded) }
+                                ?: EngineSearchResult(engine.name, emptyList(), "тайм-аут")
+                        }
+                    }.awaitAll()
+                }
+                EngineSearchResult(
+                    engine = engine.name,
+                    results = queryAttempts.flatMap { it.results }.distinctBy { it.url.lowercase(Locale.ROOT) },
+                    error = queryAttempts.mapNotNull { it.error }.distinct().joinToString(", ").ifBlank { null }
+                )
             }
         }.awaitAll()
     }
 
-    val merged = attempts.flatMap { it.results }
+    val ranked = attempts.flatMap { it.results }
         .distinctBy { it.url.lowercase(Locale.ROOT) }
+        .mapNotNull { result ->
+            val score = musicRelevanceScore(result, query)
+            if (score <= 0) null else result to score
+        }
+        .sortedByDescending { it.second }
+        .map { it.first }
         .take(40)
 
-    if (merged.isNotEmpty()) {
-        val successful = attempts.count { it.results.isNotEmpty() }
-        val directCount = merged.count { it.isDirectAudio }
+    if (ranked.isNotEmpty()) {
+        val successful = attempts.count { engine -> engine.results.any { musicRelevanceScore(it, query) > 0 } }
+        val directCount = ranked.count { it.isDirectAudio }
         val summary = buildString {
-            append("Найдено: ${merged.size}. Источников с результатами: ${successful}/${publicSearchEngines.size}.")
+            append("Найдено музыкальных результатов: ${ranked.size}. Поисковиков с релевантными результатами: ${successful}/${publicSearchEngines.size}.")
             if (directCount > 0) append(" Прямых аудиофайлов: ${directCount}.")
-            else append(" Прямых аудиофайлов среди результатов не обнаружено.")
+            else append(" Прямых аудиофайлов не найдено — это ссылки на страницы.")
         }
-        return merged to summary
+        return ranked to summary
     }
 
-    val failures = attempts.filter { !it.error.isNullOrBlank() }.joinToString("; ") { "${it.engine}: ${it.error}" }
-    val message = if (failures.isBlank()) {
-        "Поисковики не вернули результаты. Попробуй изменить запрос или открыть поиск в браузере."
-    } else {
-        "Автоматический поиск не получил результатов. $failures. Попробуй позже или открой поиск в браузере."
+    val engineStatus = attempts.joinToString("; ") { engine ->
+        val error = engine.error
+        if (error.isNullOrBlank()) "${engine.engine}: нет подходящих результатов"
+        else "${engine.engine}: ${error}"
     }
-    return emptyList<WebAudioResult>() to message
+    return emptyList<WebAudioResult>() to
+        "Музыкальных результатов не найдено. Ответы поисковиков: $engineStatus. Попробуй добавить название трека или открыть поиск в браузере."
+}
+
+private fun buildMusicSearchQueries(query: String): List<String> {
+    val clean = query.trim().take(120)
+    if (clean.isBlank()) return emptyList()
+    val lower = clean.lowercase(Locale.ROOT)
+    val hasMusicContext = listOf("music", "song", "track", "album", "музык", "песн", "трек", "альбом", "рэп", "rapper")
+        .any { lower.contains(it) }
+    if (hasMusicContext) return listOf(clean, "$clean official music")
+    return listOf(
+        clean,
+        "$clean music songs artist",
+        "$clean музыка песни исполнитель"
+    ).distinct()
+}
+
+private fun musicRelevanceScore(result: WebAudioResult, query: String): Int {
+    val text = "${result.title} ${result.snippet} ${result.host}".lowercase(Locale.ROOT)
+    val queryTokens = query.lowercase(Locale.ROOT)
+        .split(Regex("[^\\p{L}\\p{N}]+"))
+        .filter { it.length >= 2 }
+    val tokenHits = queryTokens.count { text.contains(it) }
+    if (queryTokens.isNotEmpty() && tokenHits == 0) return 0
+
+    val musicTerms = listOf(
+        "music", "song", "songs", "track", "album", "artist", "rapper", "rap", "hip-hop",
+        "discography", "lyrics", "audio", "official video", "music video", "single",
+        "spotify", "soundcloud", "bandcamp", "deezer", "apple music", "youtube music",
+        "музык", "песн", "трек", "альбом", "исполнител", "рэпер", "рэп", "дискограф",
+        "текст пес", "аудио", "клип", "официальн"
+    )
+    val musicHits = musicTerms.count { text.contains(it) }
+    val musicDomain = listOf("spotify.com", "soundcloud.com", "bandcamp.com", "music.youtube.com",
+        "music.apple.com", "deezer.com", "vk.com").any { result.host.contains(it) }
+    val historicalNoise = listOf(
+        "ancient egypt", "gods and kings", "chronicles of", "egyptian pharaoh",
+        "древний египет", "история египта", "египетские фараоны", "фараоны египта"
+    ).any { text.contains(it) }
+    if (historicalNoise && !musicDomain) return 0
+    if (!musicDomain && musicHits == 0) return 0
+    return tokenHits * 5 + musicHits * 2 + if (musicDomain) 8 else 0
 }
 
 private fun searchOneEngine(engine: SearchEngine, encodedQuery: String): EngineSearchResult {
@@ -294,7 +353,7 @@ private fun searchOneEngine(engine: SearchEngine, encodedQuery: String): EngineS
                 buildString {
                     while (length < 1_500_000) {
                         val line = reader.readLine() ?: break
-                        append(line).append('\n')
+                        append(line).append('\\n')
                     }
                 }
             }
@@ -320,7 +379,7 @@ private fun searchOneEngine(engine: SearchEngine, encodedQuery: String): EngineS
                     source = engine.name,
                     isDirectAudio = isSupportedAudioPath(uri.lastPathSegment.orEmpty())
                 )
-            }.distinctBy { it.url }.take(20)
+            }.distinctBy { it.url }.take(30)
             EngineSearchResult(engine.name, results)
         }
     } catch (e: CancellationException) {
@@ -333,22 +392,26 @@ private fun searchOneEngine(engine: SearchEngine, encodedQuery: String): EngineS
 }
 
 private fun parseDuckDuckGo(document: org.jsoup.nodes.Document): List<Pair<Element, String>> =
-    document.select(".result").mapNotNull { item ->
-        val anchor = item.selectFirst("a.result__a") ?: return@mapNotNull null
-        anchor to item.selectFirst(".result__snippet")?.text().orEmpty()
+    document.select(".result, [data-testid=result]").mapNotNull { item ->
+        val anchor = item.selectFirst("a.result__a, a[data-testid=result-title-a], h2 a")
+            ?: return@mapNotNull null
+        anchor to (item.selectFirst(".result__snippet, [data-testid=result-snippet]")?.text().orEmpty())
     }
 
 private fun parseBing(document: org.jsoup.nodes.Document): List<Pair<Element, String>> =
-    document.select("li.b_algo").mapNotNull { item ->
-        val anchor = item.selectFirst("h2 a") ?: return@mapNotNull null
-        anchor to item.selectFirst("p")?.text().orEmpty()
+    document.select("li.b_algo, .b_algo").mapNotNull { item ->
+        val anchor = item.selectFirst("h2 a, a.tilk, a[href]")
+            ?: return@mapNotNull null
+        if (anchor.text().isBlank()) return@mapNotNull null
+        anchor to (item.selectFirst(".b_caption p, p")?.text().orEmpty())
     }
 
 private fun parseBrave(document: org.jsoup.nodes.Document): List<Pair<Element, String>> =
-    document.select(".snippet").mapNotNull { item ->
-        val anchor = item.selectFirst("a.snippet-title") ?: item.selectFirst("a[href]") ?: return@mapNotNull null
-        anchor to (item.selectFirst(".snippet-description")?.text()
-            ?: item.selectFirst("p")?.text()).orEmpty()
+    document.select(".snippet, .snippet-content").mapNotNull { item ->
+        val anchor = item.selectFirst("a.snippet-title, a.result-header, a[data-testid=snippet-title]")
+            ?: return@mapNotNull null
+        if (anchor.text().isBlank()) return@mapNotNull null
+        anchor to (item.selectFirst(".snippet-description, .snippet-description p, p")?.text().orEmpty())
     }
 
 private fun resolveSearchResultUrl(raw: String, baseUrl: String, engine: SearchEngineKind): String? {
