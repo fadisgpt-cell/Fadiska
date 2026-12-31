@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -38,7 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import android.content.Intent
-import android.webkit.WebViewClient
+import android.webkit.URLUtil
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -98,7 +97,7 @@ fun InternetSearchPage() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             val uri = request.url
                             return !(uri.scheme.equals("https", true) &&
-                                (uri.host.equals("zaycev.net", true) || uri.host.endsWith(".zaycev.net", true)))
+                                (uri.host.equals("zaycev.net", true) || (uri.host?.endsWith(".zaycev.net", true) == true)))
                         }
                         override fun onPageFinished(view: WebView, url: String) {
                             pageTitle.value = view.title?.take(100) ?: "Zaycev.net"
