@@ -43,9 +43,12 @@ shutil.copy2(feature, target_dir / "InternetSearchPage.kt")
 g = gradle.read_text(encoding="utf-8")
 g = g.replace('    implementation("org.jsoup:jsoup:1.18.3")\n', '')
 if 'versionName = "1.9.3"' in g and 'versionCode = 29' in g:
-    g = g.replace('versionCode = 29', 'versionCode = 34', 1)
-    g = g.replace('versionName = "1.9.3"', 'versionName = "1.9.8"', 1)
-elif not ('versionName = "1.9.8"' in g and 'versionCode = 34' in g):
+    g = g.replace('versionCode = 29', 'versionCode = 35', 1)
+    g = g.replace('versionName = "1.9.3"', 'versionName = "1.9.9"', 1)
+elif 'versionName = "1.9.8"' in g and 'versionCode = 34' in g:
+    g = g.replace('versionCode = 34', 'versionCode = 35', 1)
+    g = g.replace('versionName = "1.9.8"', 'versionName = "1.9.9"', 1)
+elif not ('versionName = "1.9.9"' in g and 'versionCode = 35' in g):
     fail("Zaycev patch: unexpected source version; refusing unsafe version bump.")
 gradle.write_text(g, encoding="utf-8")
 
@@ -65,7 +68,8 @@ checks = {
     "search screen": (target_dir / "InternetSearchPage.kt").is_file(),
     "no external search engines": all(name not in feature.read_text(encoding="utf-8") for name in ("DuckDuckGo", "Bing", "Brave Search")),
     "embedded Zaycev WebView": 'WebView(ctx)' in feature.read_text(encoding="utf-8") and 'https://zaycev.net/' in feature.read_text(encoding="utf-8"),
-    "version 1.9.8 / 34": 'versionName = "1.9.8"' in g and 'versionCode = 34' in g,
+    "ad and tracker request blocking": "shouldInterceptRequest" in feature.read_text(encoding="utf-8") and "blockedAdHosts" in feature.read_text(encoding="utf-8"),
+    "version 1.9.9 / 35": 'versionName = "1.9.9"' in g and 'versionCode = 35' in g,
     "legacy storage permission": permission in m,
 }
 for name, ok in checks.items():
