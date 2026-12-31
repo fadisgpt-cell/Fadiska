@@ -168,6 +168,19 @@ fun InternetSearchPage() {
                 }
             }
         )
+        TextButton(
+            enabled = query.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val encoded = URLEncoder.encode(query.trim().take(200), StandardCharsets.UTF_8.name())
+                val target = Uri.parse("https://zaycev.net/search.html?spa=true&query_search=$encoded")
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target)) }
+                    .onFailure { Toast.makeText(context, "Не удалось открыть Zaycev.net", Toast.LENGTH_SHORT).show() }
+            }
+        ) {
+            Icon(Icons.Default.OpenInBrowser, contentDescription = null)
+            Text("Искать на Zaycev.net")
+        }
         OutlinedTextField(
             value = directUrl,
             onValueChange = { directUrl = it },
