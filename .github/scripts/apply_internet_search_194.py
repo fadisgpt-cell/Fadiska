@@ -36,8 +36,9 @@ if '            "Поиск" -> Icons.Default.Search' not in src:
     src = src.replace(icon_anchor, '            "Поиск" -> Icons.Default.Search\n' + icon_anchor, 1)
 
 activity.write_text(src, encoding="utf-8")
-(root / "app/src/main/java/ru/fadis/music").mkdir(parents=True, exist_ok=True)
-shutil.copy2(feature, root / "app/src/main/java/ru/fadis/music/InternetSearchPage.kt")
+target_dir = root / "app/src/main/java/ru/fadis/music"
+target_dir.mkdir(parents=True, exist_ok=True)
+shutil.copy2(feature, target_dir / "InternetSearchPage.kt")
 
 g = gradle.read_text(encoding="utf-8")
 if 'implementation("org.jsoup:jsoup:1.18.3")' not in g:
@@ -45,10 +46,11 @@ if 'implementation("org.jsoup:jsoup:1.18.3")' not in g:
     if g.count(anchor) != 1:
         fail("Internet search patch: Gradle dependency anchor is missing or ambiguous.")
     g = g.replace(anchor, anchor + '\n    implementation("org.jsoup:jsoup:1.18.3")', 1)
-if 'versionName = "1.9.3"' in g and 'versionCode = 29' in g:
-    g = g.replace('versionCode = 29', 'versionCode = 30', 1)
-    g = g.replace('versionName = "1.9.3"', 'versionName = "1.9.4"', 1)
-elif not ('versionName = "1.9.4"' in g and 'versionCode = 30' in g):
+
+if 'versionName = "1.9.4"' in g and 'versionCode = 30' in g:
+    g = g.replace('versionCode = 30', 'versionCode = 31', 1)
+    g = g.replace('versionName = "1.9.4"', 'versionName = "1.9.5"', 1)
+elif not ('versionName = "1.9.5"' in g and 'versionCode = 31' in g):
     fail("Internet search patch: unexpected source version; refusing an unsafe version bump.")
 gradle.write_text(g, encoding="utf-8")
 
@@ -65,13 +67,14 @@ checks = {
     "search route": route in src,
     "search navigation item": new_nav in src,
     "search icon": '"Поиск" -> Icons.Default.Search' in src,
-    "search screen": (root / "app/src/main/java/ru/fadis/music/InternetSearchPage.kt").is_file(),
+    "search screen": (target_dir / "InternetSearchPage.kt").is_file(),
     "Jsoup dependency": 'implementation("org.jsoup:jsoup:1.18.3")' in g,
-    "version 1.9.4 / 30": 'versionName = "1.9.4"' in g and 'versionCode = 30' in g,
+    "version 1.9.5 / 31": 'versionName = "1.9.5"' in g and 'versionCode = 31' in g,
     "legacy storage permission": permission in m,
+    "three search engines": all(name in feature.read_text(encoding="utf-8") for name in ("DuckDuckGo", "Bing", "Brave Search")),
 }
 for name, ok in checks.items():
     print(f"{name}: {'OK' if ok else 'MISSING'}")
 if not all(checks.values()):
     fail("Internet search feature validation failed.")
-print("Internet search feature applied successfully.")
+print("Internet search feature 1.9.5 applied successfully.")
